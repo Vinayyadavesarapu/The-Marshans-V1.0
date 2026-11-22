@@ -53,6 +53,7 @@ export default function OrdersList() {
   const [authLoading, setAuthLoading] = useState(true);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(null);
   const [activeFilter, setActiveFilter] = useState('all'); // 'all' | 'processing' | 'shipped' | 'delivered' | 'cancelled'
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [trackingLoading, setTrackingLoading] = useState(false);
@@ -63,11 +64,18 @@ export default function OrdersList() {
 
   const loadOrders = async () => {
     setLoading(true);
+    setFetchError(null);
     try {
       const res = await getOrders();
-      setOrders(res.orders || []);
+      if (res && res.error) {
+        setFetchError(res.error);
+        setOrders([]);
+      } else {
+        setOrders(res.orders || []);
+      }
     } catch (err) {
       console.error('Failed to load orders', err);
+      setFetchError(err?.message || 'Failed to communicate with order network');
     } finally {
       setLoading(false);
     }
@@ -324,11 +332,21 @@ export default function OrdersList() {
           <div className="spinner"></div>
           <p>Retrieving your order dispatches from the Marshan network...</p>
         </div>
+      ) : fetchError ? (
+        <div className="orders-empty-state">
+          <div className="orders-box-icon">⚠️</div>
+          <h2>Unable to Retrieve Orders</h2>
+          <p>{fetchError}</p>
+          <div className="empty-actions-row">
+            <button type="button" onClick={loadOrders} className="btn btn-primary">Retry Loading Dispatches ↻</button>
+            <a href="/product/lady-justice/" className="btn btn-outline">Explore Statues</a>
+          </div>
+        </div>
       ) : orders.length === 0 ? (
         <div className="orders-empty-state">
           <div className="orders-box-icon">📦</div>
-          <h2>No Orders Found</h2>
-          <p>You haven't placed any orders yet. Discover our signature Lady Justice statue.</p>
+          <h2>No Orders Placed Yet</h2>
+          <p>You haven't placed any orders under {user?.email || 'this account'} yet. Discover our signature Lady Justice statue.</p>
           <div className="empty-actions-row">
             <a href="/product/lady-justice/" className="btn btn-primary">View Lady Justice Statue</a>
             <button type="button" onClick={loadOrders} className="btn btn-outline btn-sm">Refresh Orders ↻</button>

@@ -35,14 +35,18 @@ export function buildOrdersPath(query: OrdersQuery = {}): string {
 /**
  * Fetch one page of the authenticated customer's order history, normalized for the UI.
  */
-export async function getOrdersPage(query: OrdersQuery = {}): Promise<OrdersPage> {
+export async function getOrdersPage(query: OrdersQuery = {}): Promise<OrdersPage & { error?: string }> {
   try {
     const res = await apiClient<any>(buildOrdersPath(query));
     if (res && res.success && res.data) {
       return normalizeOrdersResponse(res.data);
     }
-  } catch (err) {
+    if (res && !res.success && res.error) {
+      return { orders: [], total: 0, limit: 0, offset: 0, error: res.error };
+    }
+  } catch (err: any) {
     console.error('Failed to retrieve customer orders:', err);
+    return { orders: [], total: 0, limit: 0, offset: 0, error: err?.message || 'Network connection failed' };
   }
   return { orders: [], total: 0, limit: 0, offset: 0 };
 }
@@ -51,7 +55,7 @@ export async function getCustomerOrders(query: OrdersQuery = {}): Promise<Order[
   return (await getOrdersPage(query)).orders;
 }
 
-export async function getOrders(query: OrdersQuery = {}): Promise<OrdersPage> {
+export async function getOrders(query: OrdersQuery = {}): Promise<OrdersPage & { error?: string }> {
   return getOrdersPage(query);
 }
 
