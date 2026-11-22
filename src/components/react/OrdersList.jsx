@@ -74,18 +74,27 @@ export default function OrdersList() {
   };
 
   useEffect(() => {
-    const unsub = onAuthStateChange((currentUser) => {
+    let isMounted = true;
+    const unsub = onAuthStateChange(async (currentUser) => {
+      if (!isMounted) return;
       setUser(currentUser);
       setAuthLoading(false);
       if (currentUser) {
-        syncCustomerSession(currentUser).catch(() => {});
-        loadOrders();
+        try {
+          await syncCustomerSession(currentUser);
+        } catch (_) {}
+        if (isMounted) {
+          await loadOrders();
+        }
       } else {
         setOrders([]);
         setLoading(false);
       }
     });
-    return () => unsub();
+    return () => {
+      isMounted = false;
+      unsub();
+    };
   }, []);
 
   // Handle URL track param on mount or after orders load

@@ -11,15 +11,26 @@ export default function AccountDashboard() {
   const [orders, setOrders] = useState([]);
 
   useEffect(() => {
-    const unsub = onAuthStateChange((currentUser) => {
+    let isMounted = true;
+    const unsub = onAuthStateChange(async (currentUser) => {
+      if (!isMounted) return;
       setUser(currentUser);
       setLoading(false);
       if (currentUser) {
-        syncCustomerSession(currentUser).catch(() => {});
-        getOrders().then((data) => setOrders(data.orders || [])).catch(() => {});
+        try {
+          await syncCustomerSession(currentUser);
+        } catch (_) {}
+        if (isMounted) {
+          getOrders().then((data) => {
+            if (isMounted) setOrders(data.orders || []);
+          }).catch(() => {});
+        }
       }
     });
-    return () => unsub();
+    return () => {
+      isMounted = false;
+      unsub();
+    };
   }, []);
 
   const handleLogout = async () => {
