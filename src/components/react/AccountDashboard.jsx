@@ -40,12 +40,13 @@ export default function AccountDashboard() {
         <h2>You are not signed in</h2>
         <p>Sign in to view your orders, saved addresses, and active print queues.</p>
         <div className="guest-action-row">
-          <a href="/login?redirect=/account" className="btn btn-primary">Sign In</a>
-          <a href="/register" className="btn btn-outline">Create Account</a>
+          <a href="/login?redirect=/account" className="btn btn-primary">Sign In with Google</a>
         </div>
       </div>
     );
   }
+
+  const initial = (user.displayName || user.phoneNumber || user.email || 'M').charAt(0).toUpperCase();
 
   return (
     <div className="account-dashboard-wrap">
@@ -55,12 +56,12 @@ export default function AccountDashboard() {
       <div className="collector-profile-header">
         <div className="collector-avatar-block">
           <div className="avatar-circle">
-            {(user.displayName || user.email || 'M').charAt(0).toUpperCase()}
+            {initial}
           </div>
           <div className="collector-names">
             <span className="collector-badge">VERIFIED MARSHAN COLLECTOR</span>
-            <h1 className="collector-title">{user.displayName || 'Marshan Collector'}</h1>
-            <span className="collector-email">{user.email}</span>
+            <h1 className="collector-title">{user.displayName || user.phoneNumber || 'Marshan Collector'}</h1>
+            <span className="collector-email">{user.phoneNumber || user.email}</span>
           </div>
         </div>
         <button type="button" onClick={handleLogout} className="btn btn-outline btn-sm logout-btn">

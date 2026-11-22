@@ -72,7 +72,7 @@ export default function HeaderUserNav() {
     );
   }
 
-  const initial = (user.displayName || user.email || 'U').charAt(0).toUpperCase();
+  const initial = (user.displayName || user.phoneNumber || user.email || 'M').charAt(0).toUpperCase();
 
   return (
     <div className="user-menu-container">
@@ -90,8 +90,8 @@ export default function HeaderUserNav() {
           <div className="user-menu-backdrop" onClick={() => setMenuOpen(false)} />
           <div className="user-dropdown">
             <div className="user-dropdown-header">
-              <span className="user-name">{user.displayName || 'Marshan Collector'}</span>
-              <span className="user-email">{user.email}</span>
+              <span className="user-name">{user.displayName || user.phoneNumber || 'Marshan Collector'}</span>
+              <span className="user-email">{user.phoneNumber || user.email}</span>
             </div>
             <div className="user-dropdown-divider" />
             <a href="/account" className="user-dropdown-item" onClick={() => setMenuOpen(false)}>

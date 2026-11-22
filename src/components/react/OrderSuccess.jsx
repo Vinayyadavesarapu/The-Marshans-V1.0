@@ -6,11 +6,21 @@ import { onAuthStateChange } from '../../lib/firebase/client';
 
 export default function OrderSuccess() {
   const [loading, setLoading] = useState(true);
+  const [copiedOrder, setCopiedOrder] = useState(false);
   const [orderState, setOrderState] = useState({
     status: 'loading', // 'loading' | 'confirmed' | 'pending' | 'failed' | 'unauthorized' | 'not_found' | 'missing'
     orderNumber: '',
     paymentId: '',
     total: '',
+    subtotal: 0,
+    shippingAmount: 0,
+    discountAmount: 0,
+    couponCode: '',
+    paymentMethod: '',
+    paymentStatus: '',
+    customer: { name: '', email: '', phone: '' },
+    shippingAddress: null,
+    createdAt: '',
     items: [],
     message: ''
   });
@@ -30,6 +40,16 @@ export default function OrderSuccess() {
         orderNumber: '',
         paymentId: '',
         total: '',
+        subtotal: 0,
+        shippingAmount: 0,
+        discountAmount: 0,
+        couponCode: '',
+        paymentMethod: '',
+        paymentStatus: '',
+        customer: { name: '', email: '', phone: '' },
+        shippingAddress: null,
+        createdAt: '',
+        items: [],
         message: 'No order reference was provided. Please check your account to track your orders.'
       });
       return;
@@ -44,6 +64,16 @@ export default function OrderSuccess() {
           orderNumber: orderRef,
           paymentId: '',
           total: '',
+          subtotal: 0,
+          shippingAmount: 0,
+          discountAmount: 0,
+          couponCode: '',
+          paymentMethod: '',
+          paymentStatus: '',
+          customer: { name: '', email: '', phone: '' },
+          shippingAddress: null,
+          createdAt: '',
+          items: [],
           message: 'Please sign in to your account to verify and view this order confirmation.'
         });
         return;
@@ -58,14 +88,54 @@ export default function OrderSuccess() {
           if (res && res.success && res.data) {
             const order = res.data;
             const payStatus = String(order.payment_status || '').toLowerCase();
+            const subtotal = order.subtotal_rupees || (Number(order.subtotal) / 100) || 0;
+            const shipping = order.shipping_charge_rupees || (Number(order.shipping_charge) / 100) || 0;
+            const total = String(order.total_price_rupees || (Number(order.total_price) / 100) || queryTotal || 0);
+            const address = typeof order.shipping_address === 'string'
+              ? JSON.parse(order.shipping_address)
+              : (order.shipping_address || null);
+
+            const formattedItems = (order.items || []).map((it) => ({
+              id: it.id,
+              name: it.product_name_snapshot || it.name || 'Lady Justice Statue',
+              edition: it.size_label_snapshot || it.size_label || 'Standard Edition',
+              material: it.finish_snapshot || it.finishing || 'Resin / PLA',
+              quantity: it.quantity || 1,
+              price: it.unit_price_rupees || (Number(it.unit_price) / 100) || 0,
+              total_price: it.total_price_rupees || (Number(it.total_price) / 100) || 0,
+              image_url: it.image_url || '/assets/placeholders/product-placeholder.svg',
+              customization: it.customization || null,
+              nameplate_material_label: it.nameplate_material_label || (
+                it.customization?.material
+                  ? (/mdf/i.test(it.customization.material) || /wood/i.test(it.customization.material)
+                      ? 'MFD Engraving (Wooden Board)'
+                      : /plastic/i.test(it.customization.material) || /polymer/i.test(it.customization.material)
+                        ? 'Precision Polymer (Plastic)'
+                        : 'Vinyl Sticker')
+                  : ''
+              )
+            }));
 
             if (payStatus === 'paid') {
               setOrderState({
                 status: 'confirmed',
                 orderNumber: order.order_number || orderRef,
                 paymentId: queryPaymentId || order.gateway_order_id || 'VERIFIED_GATEWAY',
-                total: String(order.total_price_rupees || (Number(order.total_price) / 100) || queryTotal),
-                items: order.items || [],
+                total,
+                subtotal,
+                shippingAmount: shipping,
+                discountAmount: 0,
+                couponCode: order.coupon_code || '',
+                paymentMethod: order.payment_method || 'Online Payment (Razorpay)',
+                paymentStatus: 'PAID',
+                customer: {
+                  name: order.customer_name || address?.name || user.displayName || 'Marshan Collector',
+                  email: order.customer_email || address?.email || user.email || '',
+                  phone: order.customer_phone || address?.phone || user.phoneNumber || ''
+                },
+                shippingAddress: address,
+                createdAt: order.created_at || new Date().toISOString(),
+                items: formattedItems,
                 message: ''
               });
             } else if (payStatus === 'failed') {
@@ -73,7 +143,17 @@ export default function OrderSuccess() {
                 status: 'failed',
                 orderNumber: order.order_number || orderRef,
                 paymentId: '',
-                total: '',
+                total,
+                subtotal,
+                shippingAmount: shipping,
+                discountAmount: 0,
+                couponCode: '',
+                paymentMethod: order.payment_method || '',
+                paymentStatus: 'FAILED',
+                customer: { name: '', email: '', phone: '' },
+                shippingAddress: null,
+                createdAt: '',
+                items: [],
                 message: 'Payment for this order failed or was declined. This order has NOT been placed in the fabrication queue.'
               });
             } else {
@@ -81,7 +161,17 @@ export default function OrderSuccess() {
                 status: 'pending',
                 orderNumber: order.order_number || orderRef,
                 paymentId: '',
-                total: '',
+                total,
+                subtotal,
+                shippingAmount: shipping,
+                discountAmount: 0,
+                couponCode: '',
+                paymentMethod: order.payment_method || '',
+                paymentStatus: 'AWAITING PAYMENT',
+                customer: { name: '', email: '', phone: '' },
+                shippingAddress: null,
+                createdAt: '',
+                items: [],
                 message: 'Payment confirmation is currently pending with the gateway. Unpaid orders cannot enter fabrication.'
               });
             }
@@ -91,6 +181,16 @@ export default function OrderSuccess() {
               orderNumber: orderRef,
               paymentId: '',
               total: '',
+              subtotal: 0,
+              shippingAmount: 0,
+              discountAmount: 0,
+              couponCode: '',
+              paymentMethod: '',
+              paymentStatus: '',
+              customer: { name: '', email: '', phone: '' },
+              shippingAddress: null,
+              createdAt: '',
+              items: [],
               message: res?.error || 'Order not found or access denied. You may not have permission to view this order.'
             });
           }
@@ -98,31 +198,82 @@ export default function OrderSuccess() {
           // Standard Retail Order Verification
           const retailOrder = await getOrderById(orderRef);
           if (retailOrder) {
-            const payStatus = String(retailOrder.paymentStatus || '').toLowerCase();
-            const isCod = String(retailOrder.paymentMethod || '').toLowerCase() === 'cod';
+            const payStatus = String(retailOrder.payment_status || retailOrder.paymentStatus || '').toLowerCase();
+            const isCod = String(retailOrder.payment_method || retailOrder.paymentMethod || '').toLowerCase() === 'cod';
+
+            const formattedItems = (retailOrder.items || []).map((it) => ({
+              id: it.id,
+              name: it.name || it.product_name || 'Lady Justice Statue',
+              edition: it.finishing || 'Standard Edition',
+              material: it.material || 'Resin / PLA',
+              nameplate_material: it.nameplate_material || it.customization?.material || '',
+              nameplate_material_label: it.nameplate_material_label || '',
+              quantity: it.quantity || 1,
+              price: it.price || 0,
+              total_price: it.total_price || ((it.price || 0) * (it.quantity || 1)),
+              image_url: it.image_url || '/assets/placeholders/product-placeholder.svg',
+              customization: it.customization || null,
+              base_price: it.base_price,
+              nameplate_charge: it.nameplate_charge,
+              material_charge: it.material_charge
+            }));
 
             if (payStatus === 'paid' || isCod) {
               setOrderState({
                 status: 'confirmed',
-                orderNumber: retailOrder.orderNumber || orderRef,
-                paymentId: queryPaymentId || retailOrder.paymentId || (isCod ? 'CASH_ON_DELIVERY' : 'VERIFIED'),
-                total: String(retailOrder.total || queryTotal),
+                orderNumber: retailOrder.order_number || retailOrder.orderNumber || orderRef,
+                paymentId: queryPaymentId || retailOrder.paymentId || (isCod ? 'CASH_ON_DELIVERY' : 'VERIFIED_GATEWAY'),
+                total: String(retailOrder.total_amount || retailOrder.total || queryTotal),
+                subtotal: retailOrder.subtotal || 0,
+                shippingAmount: retailOrder.shipping_amount ?? retailOrder.shippingAmount ?? 0,
+                discountAmount: retailOrder.discount_amount ?? retailOrder.discountAmount ?? 0,
+                couponCode: retailOrder.coupon_code || '',
+                paymentMethod: isCod ? 'Cash on Delivery' : (retailOrder.payment_method || retailOrder.paymentMethod || 'Online Payment (Razorpay)'),
+                paymentStatus: isCod ? 'CASH ON DELIVERY' : 'PAID',
+                customer: {
+                  name: retailOrder.shipping_address?.name || retailOrder.customer_name || user.displayName || 'Marshan Collector',
+                  email: retailOrder.customer_email || user.email || '',
+                  phone: retailOrder.customer_phone || retailOrder.shipping_address?.phone || user.phoneNumber || ''
+                },
+                shippingAddress: retailOrder.shipping_address || null,
+                createdAt: retailOrder.created_at || new Date().toISOString(),
+                items: formattedItems,
                 message: ''
               });
             } else if (payStatus === 'failed') {
               setOrderState({
                 status: 'failed',
-                orderNumber: retailOrder.orderNumber || orderRef,
+                orderNumber: retailOrder.order_number || retailOrder.orderNumber || orderRef,
                 paymentId: '',
-                total: '',
+                total: String(retailOrder.total_amount || retailOrder.total || queryTotal),
+                subtotal: retailOrder.subtotal || 0,
+                shippingAmount: 0,
+                discountAmount: 0,
+                couponCode: '',
+                paymentMethod: retailOrder.payment_method || '',
+                paymentStatus: 'FAILED',
+                customer: { name: '', email: '', phone: '' },
+                shippingAddress: null,
+                createdAt: '',
+                items: [],
                 message: 'Payment for this order was not completed. Unpaid orders cannot be confirmed.'
               });
             } else {
               setOrderState({
                 status: 'pending',
-                orderNumber: retailOrder.orderNumber || orderRef,
+                orderNumber: retailOrder.order_number || retailOrder.orderNumber || orderRef,
                 paymentId: '',
-                total: '',
+                total: String(retailOrder.total_amount || retailOrder.total || queryTotal),
+                subtotal: retailOrder.subtotal || 0,
+                shippingAmount: 0,
+                discountAmount: 0,
+                couponCode: '',
+                paymentMethod: retailOrder.payment_method || '',
+                paymentStatus: 'AWAITING PAYMENT',
+                customer: { name: '', email: '', phone: '' },
+                shippingAddress: null,
+                createdAt: '',
+                items: [],
                 message: 'Payment is awaiting gateway confirmation. Unpaid orders cannot enter processing.'
               });
             }
@@ -132,6 +283,16 @@ export default function OrderSuccess() {
               orderNumber: orderRef,
               paymentId: '',
               total: '',
+              subtotal: 0,
+              shippingAmount: 0,
+              discountAmount: 0,
+              couponCode: '',
+              paymentMethod: '',
+              paymentStatus: '',
+              customer: { name: '', email: '', phone: '' },
+              shippingAddress: null,
+              createdAt: '',
+              items: [],
               message: 'Retail order not found or access denied.'
             });
           }
@@ -143,6 +304,16 @@ export default function OrderSuccess() {
           orderNumber: orderRef,
           paymentId: '',
           total: '',
+          subtotal: 0,
+          shippingAmount: 0,
+          discountAmount: 0,
+          couponCode: '',
+          paymentMethod: '',
+          paymentStatus: '',
+          customer: { name: '', email: '', phone: '' },
+          shippingAddress: null,
+          createdAt: '',
+          items: [],
           message: 'Unable to verify order with server. Please check your connection or visit your account orders.'
         });
       } finally {
@@ -152,6 +323,15 @@ export default function OrderSuccess() {
 
     return () => unsub();
   }, []);
+
+  const handleCopyOrderNumber = () => {
+    if (!orderState.orderNumber) return;
+    try {
+      navigator.clipboard.writeText(orderState.orderNumber);
+      setCopiedOrder(true);
+      setTimeout(() => setCopiedOrder(false), 2500);
+    } catch (_) {}
+  };
 
   // 1. Loading Skeleton / Verification in Progress
   if (loading) {
@@ -170,7 +350,7 @@ export default function OrderSuccess() {
           </svg>
         </div>
         <span className="success-tagline" style={{ color: '#2563eb' }}>VERIFYING ORDER STATUS</span>
-        <h1 className="success-title">SECURE VERIFICATION</h1>
+        <h1 className="success-title">SECURE ORDER VERIFICATION</h1>
         <p className="success-sub">Checking authoritative payment authorization and fabrication queue with server...</p>
       </div>
     );
@@ -258,8 +438,8 @@ export default function OrderSuccess() {
           </div>
         </div>
         <div className="success-actions-row">
-          <a href="/account/orders" className="btn btn-primary">
-            Check Order in Account
+          <a href={`/account/orders?track=${encodeURIComponent(orderState.orderNumber)}`} className="btn btn-primary">
+            Track Order in Account
           </a>
           <a href={isCustomForgeOnly() ? '/product/lady-justice/' : '/shop'} className="btn btn-outline">
             {isCustomForgeOnly() ? 'View Lady Justice Statue' : 'Continue Exploring'}
@@ -295,7 +475,17 @@ export default function OrderSuccess() {
     );
   }
 
-  // 6. Genuine Verified Confirmed Paid Order
+  // 6. Genuine Verified Confirmed Paid / Placed Order
+  const formattedDate = orderState.createdAt
+    ? new Date(orderState.createdAt).toLocaleString('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    : '';
+
   return (
     <div className="order-success-card">
       <div className="success-icon-badge">
@@ -305,34 +495,80 @@ export default function OrderSuccess() {
         </svg>
       </div>
 
-      <span className="success-tagline">FABRICATION QUEUED</span>
+      <span className="success-tagline">FABRICATION QUEUED • STORE 2 AUTHORITATIVE</span>
       <h1 className="success-title">ORDER CONFIRMED</h1>
       <p className="success-sub">
         Thank you for your order. Your artifact has entered our print farm queue for high-precision 0.12mm fabrication and quality inspection.
       </p>
 
+      {/* Primary Key Metadata Box */}
       <div className="order-details-box">
         {orderState.orderNumber && (
           <div className="detail-item">
             <span className="detail-label">ORDER NUMBER</span>
-            <strong className="detail-val order-code">{orderState.orderNumber}</strong>
+            <div className="order-code-row">
+              <strong className="detail-val order-code">#{orderState.orderNumber}</strong>
+              <button
+                type="button"
+                onClick={handleCopyOrderNumber}
+                className="copy-btn"
+                title="Copy Order Number"
+              >
+                {copiedOrder ? '✓ Copied' : 'Copy'}
+              </button>
+            </div>
           </div>
         )}
-        {orderState.paymentId && (
+
+        {formattedDate && (
           <div className="detail-item">
-            <span className="detail-label">PAYMENT REF</span>
-            <strong className="detail-val payment-ref">{orderState.paymentId}</strong>
+            <span className="detail-label">DATE & TIME</span>
+            <strong className="detail-val">{formattedDate}</strong>
           </div>
         )}
-        {orderState.total && (
-          <div className="detail-item">
-            <span className="detail-label">TOTAL PAID</span>
-            <strong className="detail-val">₹{Number(orderState.total).toLocaleString('en-IN')}</strong>
-          </div>
-        )}
+
         <div className="detail-item">
-          <span className="detail-label">DISPATCH CARRIER</span>
-          <strong className="detail-val">Air Express (48-72h Delivery)</strong>
+          <span className="detail-label">PAYMENT METHOD</span>
+          <strong className="detail-val">{orderState.paymentMethod || 'Online Payment'}</strong>
+        </div>
+
+        <div className="detail-item">
+          <span className="detail-label">PAYMENT STATUS</span>
+          <strong className="detail-val" style={{ color: '#15803d', fontWeight: 800 }}>
+            {orderState.paymentStatus || 'PAID'}
+          </strong>
+        </div>
+      </div>
+
+      {/* Customer & Delivery Coordinates Block */}
+      <div className="confirmation-section-block">
+        <div className="section-block-grid">
+          {/* Customer Info */}
+          <div className="info-sub-card">
+            <span className="sub-card-eyebrow">COLLECTOR RECIPIENT</span>
+            <strong className="info-main-title">{orderState.customer.name || 'Marshan Collector'}</strong>
+            {orderState.customer.phone && (
+              <span className="info-text-row">📱 {orderState.customer.phone}</span>
+            )}
+            {orderState.customer.email && (
+              <span className="info-text-row">✉️ {orderState.customer.email}</span>
+            )}
+          </div>
+
+          {/* Shipping Address */}
+          {orderState.shippingAddress && (
+            <div className="info-sub-card">
+              <span className="sub-card-eyebrow">DELIVERY COORDINATES</span>
+              <p className="address-text">
+                {orderState.shippingAddress.line1 || orderState.shippingAddress.address_line || ''}
+                {orderState.shippingAddress.line2 ? `, ${orderState.shippingAddress.line2}` : ''}
+                <br />
+                {orderState.shippingAddress.city}, {orderState.shippingAddress.state} — {orderState.shippingAddress.postal_code || orderState.shippingAddress.postalCode || orderState.shippingAddress.pincode}
+                {orderState.shippingAddress.country ? `, ${orderState.shippingAddress.country}` : ', India'}
+              </p>
+              <span className="carrier-badge">✈️ Velocity Air Express (48-72h Priority Dispatch)</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -340,39 +576,97 @@ export default function OrderSuccess() {
       {orderState.items && orderState.items.length > 0 && (
         <div className="confirmed-items-box">
           <div className="confirmed-items-header">
-            <span>FABRICATION QUEUE ITEMS ({orderState.items.length})</span>
+            <span>PURCHASED ARTIFACTS & SPECIFICATIONS ({orderState.items.length})</span>
           </div>
           <div className="confirmed-items-list">
-            {orderState.items.map((it, idx) => (
-              <div key={it.id || idx} className="confirmed-item-row">
-                <div className="confirmed-item-meta">
-                  <strong className="item-title">{it.product_name_snapshot || it.name || 'Lady Justice Statue'} ({it.size_label_snapshot || it.size_label || 'Standard'})</strong>
-                  {it.customization ? (
-                    <div className="confirmed-item-custom-details">
-                      <span className="cust-pill">Engraved Nameplate: <strong>{it.customization.name}</strong></span>
-                      {it.customization.designation && <span className="cust-sub">{it.customization.designation}</span>}
-                      {it.customization.material && <span className="cust-mat">({it.customization.material})</span>}
+            {orderState.items.map((it, idx) => {
+              const cust = it.customization || null;
+              const hasCust = Boolean(cust && cust.name);
+              const matLabel = it.nameplate_material_label || (
+                cust?.material
+                  ? (/mdf/i.test(cust.material) ? 'MFD Engraving (Wooden Board)' : /plastic/i.test(cust.material) ? 'Precision Polymer (Plastic)' : 'Vinyl Sticker')
+                  : ''
+              );
+
+              return (
+                <div key={it.id || idx} className="confirmed-item-row">
+                  <img
+                    src={it.image_url || '/assets/placeholders/product-placeholder.svg'}
+                    alt={it.name}
+                    className="confirmed-item-img"
+                  />
+                  <div className="confirmed-item-meta">
+                    <strong className="item-title">{it.name}</strong>
+                    <div className="item-spec-tags">
+                      {it.edition && <span className="spec-tag">Edition: {it.edition}</span>}
+                      {it.material && <span className="spec-tag">Material: {it.material}</span>}
+                      <span className="spec-tag">Qty: {it.quantity || 1}</span>
                     </div>
-                  ) : (
-                    <span className="cust-standard-tag">Standard Edition (No Personalization)</span>
-                  )}
+
+                    {hasCust ? (
+                      <div className="confirmed-item-custom-details">
+                        <span className="cust-pill">
+                          Mounted Nameplate: <strong>{cust.name}</strong>
+                          {cust.designation && cust.designation.toUpperCase() !== 'NIL' ? ` — ${cust.designation}` : ''}
+                        </span>
+                        {cust.second_name && (
+                          <span className="cust-sub">
+                            Person 2: <strong>{cust.second_name}</strong>
+                            {cust.second_designation && cust.second_designation.toUpperCase() !== 'NIL' ? ` (${cust.second_designation})` : ''}
+                          </span>
+                        )}
+                        {matLabel && (
+                          <span className="cust-mat">Plate Material: {matLabel}</span>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="cust-standard-tag">Standard Edition (No Bespoke Nameplate)</span>
+                    )}
+                  </div>
+                  <div className="confirmed-item-pricing">
+                    <span className="item-qty">Qty: {it.quantity || 1}</span>
+                    <strong className="item-price">
+                      ₹{Number(it.total_price || (it.price * (it.quantity || 1))).toLocaleString('en-IN')}
+                    </strong>
+                  </div>
                 </div>
-                <div className="confirmed-item-pricing">
-                  <span className="item-qty">Qty: {it.quantity || 1}</span>
-                  <strong className="item-price">₹{((it.total_price_rupees || (Number(it.total_price) / 100)) || 0).toLocaleString('en-IN')}</strong>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
 
-      {/* Production Flow Steps */}
+      {/* Financial Cost Breakdown */}
+      <div className="confirmation-cost-card">
+        <h3 className="cost-card-title">Order Cost Breakdown</h3>
+        <div className="cost-table">
+          <div className="cost-row">
+            <span>Merchandise Subtotal</span>
+            <span>₹{Number(orderState.subtotal || orderState.total).toLocaleString('en-IN')}</span>
+          </div>
+          {orderState.discountAmount > 0 && (
+            <div className="cost-row discount-row">
+              <span>Coupon Discount {orderState.couponCode ? `(${orderState.couponCode})` : ''}</span>
+              <span>−₹{Number(orderState.discountAmount).toLocaleString('en-IN')}</span>
+            </div>
+          )}
+          <div className="cost-row">
+            <span>Standard Air Delivery (Store 2 Flat)</span>
+            <span>₹{Number(orderState.shippingAmount).toLocaleString('en-IN')}</span>
+          </div>
+          <div className="cost-row grand-total-row">
+            <strong>Total Amount Paid</strong>
+            <strong className="grand-total">₹{Number(orderState.total).toLocaleString('en-IN')}</strong>
+          </div>
+        </div>
+      </div>
+
+      {/* Production Pipeline Indicator */}
       <div className="fulfillment-pipeline">
         <div className="pipeline-step completed">
           <span className="step-num">1</span>
           <div>
-            <strong>Order & File Verification</strong>
+            <strong>Order & Specifications Confirmed</strong>
             <p>Parameters validated by Marshan Bot.</p>
           </div>
         </div>
@@ -380,24 +674,39 @@ export default function OrderSuccess() {
           <span className="step-num">2</span>
           <div>
             <strong>3D Print Farm Slicing</strong>
-            <p>Assigning to dual-extrusion or resin SLA array.</p>
+            <p>Assigned to high-precision 0.12mm fabrication array.</p>
           </div>
         </div>
         <div className="pipeline-step">
           <span className="step-num">3</span>
           <div>
-            <strong>Hand Finish & Air Courier Dispatch</strong>
-            <p>Tracking number will be sent via SMS & Email.</p>
+            <strong>Hand Inspection & Air Express Dispatch</strong>
+            <p>AWB tracking number assigned upon dispatch.</p>
           </div>
         </div>
       </div>
 
+      {/* Explicit Action Buttons */}
       <div className="success-actions-row">
-        <a href="/account/orders" className="btn btn-primary">
-          Track Order Status
+        <a
+          href={`/account/orders?track=${encodeURIComponent(orderState.orderNumber)}`}
+          className="btn btn-primary action-track-btn"
+        >
+          Track Order →
         </a>
-        <a href={isCustomForgeOnly() ? '/product/lady-justice/' : '/shop'} className="btn btn-outline">
-          {isCustomForgeOnly() ? 'View Lady Justice Statue' : 'Continue Discovering Artifacts'}
+
+        <a
+          href={`/account/orders?track=${encodeURIComponent(orderState.orderNumber)}`}
+          className="btn btn-outline action-details-btn"
+        >
+          View Order Details
+        </a>
+
+        <a
+          href={isCustomForgeOnly() ? '/product/lady-justice/' : '/shop'}
+          className="btn btn-outline"
+        >
+          {isCustomForgeOnly() ? 'View Lady Justice Statue' : 'Continue Discovering'}
         </a>
       </div>
 
@@ -406,8 +715,8 @@ export default function OrderSuccess() {
           background: #ffffff;
           border-radius: 20px;
           border: 1px solid rgba(0, 0, 0, 0.08);
-          padding: clamp(36px, 6vw, 56px);
-          max-width: 640px;
+          padding: clamp(28px, 5vw, 48px);
+          max-width: 720px;
           margin: 0 auto;
           text-align: center;
           box-shadow: 0 20px 48px rgba(0, 0, 0, 0.06);
@@ -449,30 +758,29 @@ export default function OrderSuccess() {
 
         .success-title {
           font-family: var(--font-display, Impact, sans-serif);
-          font-size: clamp(36px, 4.5vw, 52px);
+          font-size: clamp(26px, 4vw, 36px);
           letter-spacing: 0.04em;
           color: #09090b;
-          line-height: 1;
-          margin: 0 0 12px 0;
+          margin: 0 0 10px 0;
+          text-transform: uppercase;
         }
 
         .success-sub {
           font-size: 14px;
-          color: #71717a;
+          color: #52525b;
+          margin: 0 0 24px 0;
           line-height: 1.6;
-          max-width: 480px;
-          margin: 0 auto 32px auto;
         }
 
         .order-details-box {
-          background: #f8fafc;
-          border: 1px solid rgba(0, 0, 0, 0.06);
+          background: #fafafa;
+          border: 1px solid rgba(0, 0, 0, 0.08);
           border-radius: 12px;
-          padding: 20px;
+          padding: 16px 20px;
           display: grid;
-          grid-template-columns: repeat(4, 1fr);
+          grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
           gap: 16px;
-          margin-bottom: 36px;
+          margin-bottom: 24px;
           text-align: left;
         }
 
@@ -491,88 +799,207 @@ export default function OrderSuccess() {
         }
 
         .detail-val {
-          font-size: 13px;
-          color: #09090b;
+          font-size: 14px;
+          font-weight: 700;
+          color: #18181b;
+        }
+
+        .order-code-row {
+          display: flex;
+          align-items: center;
+          gap: 8px;
         }
 
         .order-code {
-          color: #e11d48;
           font-family: monospace;
-          font-size: 13px;
+          letter-spacing: 0.05em;
+          color: #09090b;
+        }
+
+        .copy-btn {
+          background: #f4f4f5;
+          border: 1px solid rgba(0, 0, 0, 0.1);
+          border-radius: 4px;
+          padding: 2px 6px;
+          font-size: 10px;
+          font-weight: 700;
+          cursor: pointer;
+          color: #27272a;
+          text-transform: uppercase;
+        }
+
+        .copy-btn:hover {
+          background: #e4e4e7;
+        }
+
+        .confirmation-section-block {
+          margin-bottom: 24px;
+        }
+
+        .section-block-grid {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 16px;
+          text-align: left;
+        }
+
+        @media (max-width: 600px) {
+          .section-block-grid {
+            grid-template-columns: 1fr;
+          }
+        }
+
+        .info-sub-card {
+          background: #fcfcfc;
+          border: 1px solid rgba(0, 0, 0, 0.06);
+          border-radius: 10px;
+          padding: 14px 16px;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+        }
+
+        .sub-card-eyebrow {
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: 0.1em;
+          color: #71717a;
+          text-transform: uppercase;
+          margin-bottom: 2px;
+        }
+
+        .info-main-title {
+          font-size: 14px;
+          font-weight: 700;
+          color: #09090b;
+        }
+
+        .info-text-row {
+          font-size: 12px;
+          color: #52525b;
+        }
+
+        .address-text {
+          font-size: 12px;
+          line-height: 1.5;
+          color: #3f3f46;
+          margin: 0;
+        }
+
+        .carrier-badge {
+          display: inline-block;
+          font-size: 11px;
+          font-weight: 600;
+          color: #0369a1;
+          margin-top: 6px;
         }
 
         .confirmed-items-box {
-          background: #fafafa;
+          background: #ffffff;
           border: 1px solid rgba(0, 0, 0, 0.08);
           border-radius: 12px;
-          padding: 18px 20px;
-          margin-bottom: 32px;
+          overflow: hidden;
+          margin-bottom: 24px;
           text-align: left;
         }
 
         .confirmed-items-header {
+          background: #f4f4f5;
+          padding: 10px 16px;
           font-size: 11px;
           font-weight: 800;
           letter-spacing: 0.08em;
           color: #52525b;
-          margin-bottom: 12px;
-          padding-bottom: 8px;
+          text-transform: uppercase;
           border-bottom: 1px solid rgba(0, 0, 0, 0.06);
         }
 
         .confirmed-items-list {
           display: flex;
           flex-direction: column;
-          gap: 12px;
+          divide-y: 1px solid rgba(0, 0, 0, 0.06);
         }
 
         .confirmed-item-row {
           display: flex;
-          align-items: flex-start;
-          justify-content: space-between;
-          gap: 16px;
+          align-items: center;
+          gap: 14px;
+          padding: 14px 16px;
+          border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+        }
+
+        .confirmed-item-row:last-child {
+          border-bottom: none;
+        }
+
+        .confirmed-item-img {
+          width: 52px;
+          height: 52px;
+          border-radius: 8px;
+          object-fit: cover;
+          background: #f4f4f5;
+          border: 1px solid rgba(0, 0, 0, 0.06);
+          flex-shrink: 0;
         }
 
         .confirmed-item-meta {
+          flex: 1;
           display: flex;
           flex-direction: column;
           gap: 4px;
         }
 
-        .confirmed-item-meta .item-title {
-          font-size: 13px;
+        .item-title {
+          font-size: 14px;
           font-weight: 700;
-          color: #18181b;
+          color: #09090b;
+        }
+
+        .item-spec-tags {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+
+        .spec-tag {
+          font-size: 11px;
+          background: #f4f4f5;
+          padding: 2px 6px;
+          border-radius: 4px;
+          color: #52525b;
+          font-weight: 500;
         }
 
         .confirmed-item-custom-details {
           display: flex;
-          flex-wrap: wrap;
-          align-items: center;
-          gap: 6px;
-          font-size: 11px;
+          flex-direction: column;
+          gap: 2px;
+          background: #f8fafc;
+          padding: 6px 10px;
+          border-radius: 6px;
+          border-left: 2px solid #09090b;
+          margin-top: 4px;
         }
 
         .cust-pill {
-          background: #eff6ff;
-          color: #1e40af;
-          padding: 2px 6px;
-          border-radius: 4px;
-          font-weight: 500;
+          font-size: 11px;
+          color: #09090b;
         }
 
         .cust-sub {
-          color: #71717a;
+          font-size: 10px;
+          color: #64748b;
         }
 
         .cust-mat {
-          color: #a1a1aa;
+          font-size: 10px;
+          font-weight: 600;
+          color: #0284c7;
         }
 
         .cust-standard-tag {
           font-size: 11px;
-          color: #71717a;
-          font-style: italic;
+          color: #a1a1aa;
         }
 
         .confirmed-item-pricing {
@@ -583,46 +1010,88 @@ export default function OrderSuccess() {
           gap: 2px;
         }
 
-        .confirmed-item-pricing .item-qty {
+        .item-qty {
           font-size: 11px;
           color: #71717a;
         }
 
-        .confirmed-item-pricing .item-price {
+        .item-price {
+          font-size: 15px;
+          font-weight: 800;
+          color: #09090b;
+        }
+
+        .confirmation-cost-card {
+          background: #fafafa;
+          border: 1px solid rgba(0, 0, 0, 0.08);
+          border-radius: 12px;
+          padding: 16px 20px;
+          margin-bottom: 24px;
+          text-align: left;
+        }
+
+        .cost-card-title {
+          font-size: 12px;
+          font-weight: 800;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          color: #52525b;
+          margin: 0 0 12px 0;
+        }
+
+        .cost-table {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+
+        .cost-row {
+          display: flex;
+          justify-content: space-between;
           font-size: 13px;
-          font-weight: 700;
+          color: #52525b;
+        }
+
+        .discount-row {
+          color: #15803d;
+          font-weight: 600;
+        }
+
+        .grand-total-row {
+          border-top: 1px solid rgba(0, 0, 0, 0.08);
+          padding-top: 10px;
+          margin-top: 4px;
+          font-size: 16px;
+          color: #09090b;
+        }
+
+        .grand-total {
+          font-size: 18px;
+          font-weight: 800;
           color: #09090b;
         }
 
         .fulfillment-pipeline {
-          display: flex;
-          flex-direction: column;
-          gap: 16px;
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+          gap: 12px;
+          margin-bottom: 28px;
           text-align: left;
-          margin-bottom: 40px;
-          padding-left: 12px;
         }
 
         .pipeline-step {
+          background: #fafafa;
+          border: 1px solid rgba(0, 0, 0, 0.06);
+          border-radius: 10px;
+          padding: 12px 14px;
           display: flex;
+          gap: 12px;
           align-items: flex-start;
-          gap: 16px;
-          font-size: 13px;
         }
 
-        .step-num {
-          width: 24px;
-          height: 24px;
-          border-radius: 50%;
-          background: #f4f4f5;
-          color: #71717a;
-          font-weight: 800;
-          font-size: 11px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          flex-shrink: 0;
-          margin-top: 2px;
+        .pipeline-step.completed {
+          background: #f0fdf4;
+          border-color: #bbf7d0;
         }
 
         .pipeline-step.completed .step-num {
@@ -630,34 +1099,68 @@ export default function OrderSuccess() {
           color: #ffffff;
         }
 
+        .pipeline-step.in-progress {
+          background: #eff6ff;
+          border-color: #bfdbfe;
+        }
+
         .pipeline-step.in-progress .step-num {
-          background: #09090b;
+          background: #2563eb;
           color: #ffffff;
+        }
+
+        .step-num {
+          width: 22px;
+          height: 22px;
+          border-radius: 50%;
+          background: #e4e4e7;
+          color: #71717a;
+          font-size: 11px;
+          font-weight: 800;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
         }
 
         .pipeline-step strong {
           display: block;
-          color: #09090b;
+          font-size: 12px;
+          font-weight: 700;
+          color: #18181b;
           margin-bottom: 2px;
         }
 
         .pipeline-step p {
-          margin: 0;
+          font-size: 11px;
           color: #71717a;
-          font-size: 12px;
+          margin: 0;
+          line-height: 1.4;
         }
 
         .success-actions-row {
           display: flex;
-          justify-content: center;
-          gap: 12px;
           flex-wrap: wrap;
+          gap: 12px;
+          justify-content: center;
         }
 
-        @media (max-width: 640px) {
-          .order-details-box {
-            grid-template-columns: 1fr 1fr;
-          }
+        .action-track-btn {
+          background: #09090b !important;
+          color: #ffffff !important;
+          padding: 12px 24px;
+          font-weight: 700;
+        }
+
+        .action-details-btn {
+          border-color: #09090b;
+          color: #09090b;
+          padding: 12px 20px;
+          font-weight: 700;
+        }
+
+        .action-track-btn:hover {
+          background: #27272a !important;
         }
       ` }} />
     </div>

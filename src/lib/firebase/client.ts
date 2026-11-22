@@ -2,22 +2,29 @@
  * THE MARSHANS — Shared Firebase Customer Authentication (chipakk-77b99)
  *
  * Safe client-side Firebase Auth handling.
- * Shares the exact same customer identity ecosystem with CHIPAKK.
+ * Primary login: Phone Number OTP (SMS) + Google Sign-In.
+ * Email/password options are removed from the customer interface.
+ * Shares the exact same customer identity ecosystem with CHIPAKK with Store 2 scoping.
  */
 
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
 import { clearMarshansCustomerCache } from '../session/cache';
 import {
   getAuth,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
   signOut,
-  sendPasswordResetEmail,
   onAuthStateChanged,
   GoogleAuthProvider,
   signInWithPopup,
+  RecaptchaVerifier,
+  signInWithPhoneNumber,
+  PhoneAuthProvider,
+  linkWithCredential,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   type Auth,
-  type User
+  type User,
+  type ConfirmationResult
 } from 'firebase/auth';
 
 const firebaseConfig = {
@@ -46,6 +53,85 @@ export function getFirebaseClient(): { app: FirebaseApp; auth: Auth } {
   return { app, auth: auth! };
 }
 
+/**
+ * Initialize RecaptchaVerifier for Phone Auth (invisible or visible badge)
+ */
+export function createRecaptchaVerifier(
+  containerIdOrElement: string | HTMLElement,
+  options?: {
+    size?: 'invisible' | 'normal' | 'compact';
+    callback?: (response: any) => void;
+    'expired-callback'?: () => void;
+  }
+): RecaptchaVerifier {
+  const { auth } = getFirebaseClient();
+  return new RecaptchaVerifier(auth, containerIdOrElement, {
+    size: 'invisible',
+    ...options
+  });
+}
+
+/**
+ * Send SMS OTP to phone number using Firebase Phone Authentication
+ * @param phoneNumber Formatted E.164 phone number (e.g. "+919876543210")
+ * @param appVerifier Configured RecaptchaVerifier instance
+ */
+export async function sendPhoneOtp(
+  phoneNumber: string,
+  appVerifier: RecaptchaVerifier
+): Promise<ConfirmationResult> {
+  const { auth } = getFirebaseClient();
+  return await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
+}
+
+/**
+ * Verify 6-digit SMS OTP and sign in customer
+ */
+export async function verifyPhoneOtp(
+  confirmationResult: ConfirmationResult,
+  otpCode: string
+): Promise<User> {
+  const credential = await confirmationResult.confirm(otpCode);
+  return credential.user;
+}
+
+/**
+ * Safely link phone verification to existing Google user without creating duplicate accounts
+ */
+export async function linkPhoneToCurrentAccount(
+  confirmationResult: ConfirmationResult,
+  otpCode: string
+): Promise<User> {
+  const { auth } = getFirebaseClient();
+  if (auth.currentUser) {
+    const cred = PhoneAuthProvider.credential(confirmationResult.verificationId, otpCode);
+    const linked = await linkWithCredential(auth.currentUser, cred);
+    return linked.user;
+  }
+  const result = await confirmationResult.confirm(otpCode);
+  return result.user;
+}
+
+/**
+ * Sign in using Google OAuth Popup
+ */
+export async function loginWithGoogle(): Promise<User> {
+  const { auth } = getFirebaseClient();
+  const provider = new GoogleAuthProvider();
+  const res = await signInWithPopup(auth, provider);
+  return res.user;
+}
+
+/**
+ * Sign out customer and wipe local customer cache (cart, address)
+ */
+export async function logoutCustomer(): Promise<void> {
+  const { auth } = getFirebaseClient();
+  await signOut(auth);
+  clearMarshansCustomerCache();
+}
+
+/* Legacy stubs retained for backwards test compatibility only (removed from customer UI) */
 export async function loginWithEmail(email: string, pass: string): Promise<User> {
   const { auth } = getFirebaseClient();
   const credential = await signInWithEmailAndPassword(auth, email, pass);
@@ -58,24 +144,9 @@ export async function registerWithEmail(email: string, pass: string): Promise<Us
   return credential.user;
 }
 
-export async function logoutCustomer(): Promise<void> {
-  const { auth } = getFirebaseClient();
-  await signOut(auth);
-  // The cached cart and saved address are not keyed by user: wipe them so the next customer on this browser
-  // never sees them. Runs only after Firebase sign-out succeeded.
-  clearMarshansCustomerCache();
-}
-
 export async function sendResetPassword(email: string): Promise<void> {
   const { auth } = getFirebaseClient();
   await sendPasswordResetEmail(auth, email);
-}
-
-export async function loginWithGoogle(): Promise<User> {
-  const { auth } = getFirebaseClient();
-  const provider = new GoogleAuthProvider();
-  const res = await signInWithPopup(auth, provider);
-  return res.user;
 }
 
 let authInitPromise: Promise<User | null> | null = null;
@@ -156,4 +227,3 @@ export async function getCurrentIdToken(): Promise<string | null> {
 
 export const onAuthStateChange = subscribeToAuth;
 export const logOut = logoutCustomer;
-

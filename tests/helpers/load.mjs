@@ -26,6 +26,20 @@ const FIREBASE_AUTH_STUB = `
   export function onAuthStateChanged(auth, cb) { globalThis.__fb.listeners.push(cb); return () => {}; }
   export class GoogleAuthProvider {}
   export async function signInWithPopup() {}
+  export class RecaptchaVerifier {
+    constructor() {}
+    render() { return Promise.resolve(1); }
+    clear() {}
+  }
+  export async function signInWithPhoneNumber() {
+    return {
+      confirm: async () => ({ user: { uid: 'stub-phone-user', phoneNumber: '+919876543210' } })
+    };
+  }
+  export class PhoneAuthProvider {
+    static credential() { return {}; }
+  }
+  export async function linkWithCredential(user) { return { user }; }
 `;
 
 const firebaseStubPlugin = {
