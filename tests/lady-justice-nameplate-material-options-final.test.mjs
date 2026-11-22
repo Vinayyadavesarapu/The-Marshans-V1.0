@@ -26,13 +26,12 @@ test('1. Three Nameplate Material Options & Authoritative Pricing Constants', as
   assert.equal(LADY_JUSTICE_MATERIAL_LABELS.MDF, 'MFD Engraving (Wooden Board)');
 
   // Base editions
-  const { ALL_LADY_JUSTICE_VARIANTS } = await loadModule('src/lib/api/customForge.ts');
-  const v6in = ALL_LADY_JUSTICE_VARIANTS.find(v => v.sizeLabel === '6 inches');
+  const v6in = LADY_JUSTICE_VARIANTS.find(v => v.sizeLabel === '6 inches');
   const v1ft = LADY_JUSTICE_VARIANTS.find(v => v.sizeLabel === '1 foot');
   const v15ft = LADY_JUSTICE_VARIANTS.find(v => v.sizeLabel === '1.5 feet');
   const v2ft = LADY_JUSTICE_VARIANTS.find(v => v.sizeLabel === '2 feet');
 
-  assert.equal(v6in.price, 2299);
+  assert.equal(v6in.price, 1999);
   assert.equal(v6in.customModeAllowed, false);
   assert.equal(v1ft.price, 3699);
   assert.equal(v1ft.customModeAllowed, true);
@@ -356,7 +355,8 @@ test('8. Weight Information & Homepage Price Removal Verification', () => {
   assert.doesNotMatch(homeSrc, /editions-grid/, 'Homepage must not contain editions-grid');
   assert.doesNotMatch(homeSrc, /edition-card/, 'Homepage must not contain edition-card');
 
-  // Homepage labels: 1 ft, 1.5 ft, 2 ft
+  // Homepage labels: 6 inches, 1 ft, 1.5 ft, 2 ft
+  assert.match(homeSrc, /<span class="summary-edition-tag">6 inches<\/span>/, 'Homepage must have 6 inches label');
   assert.match(homeSrc, /<span class="summary-edition-tag">1 ft<\/span>/, 'Homepage must have 1 ft label');
   assert.match(homeSrc, /<span class="summary-edition-tag">1\.5 ft<\/span>/, 'Homepage must have 1.5 ft label');
   assert.match(homeSrc, /<span class="summary-edition-tag">2 ft<\/span>/, 'Homepage must have 2 ft label');

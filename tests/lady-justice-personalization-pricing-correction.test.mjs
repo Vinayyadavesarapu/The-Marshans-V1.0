@@ -22,13 +22,12 @@ test('1. Authoritative Pricing Rules: Name FREE, Designation FREE, Second Person
   assert.equal(LADY_JUSTICE_MATERIAL_LABELS.MDF, 'MFD Engraving (Wooden Board)');
 
   // Variant editions
-  const { ALL_LADY_JUSTICE_VARIANTS } = await loadModule('src/lib/api/customForge.ts');
-  const v6in = ALL_LADY_JUSTICE_VARIANTS.find(v => v.sizeLabel === '6 inches');
+  const v6in = LADY_JUSTICE_VARIANTS.find(v => v.sizeLabel === '6 inches');
   const v1ft = LADY_JUSTICE_VARIANTS.find(v => v.sizeLabel === '1 foot');
   const v15ft = LADY_JUSTICE_VARIANTS.find(v => v.sizeLabel === '1.5 feet');
   const v2ft = LADY_JUSTICE_VARIANTS.find(v => v.sizeLabel === '2 feet');
 
-  assert.equal(v6in.price, 2299);
+  assert.equal(v6in.price, 1999);
   assert.equal(v6in.customModeAllowed, false);
 
   assert.equal(v1ft.price, 3699);

@@ -9,13 +9,18 @@ test('Dynamic Pricing 1: mergeBackendVariantsWithDefaults overrides default pric
   } = await loadModule('src/lib/api/customForge.ts');
 
   const mockBackendVariants = [
+    { id: 1, variant_sku: 'MRSH-CF-LJ-6IN', size_label: '6 inches', price: 219900, price_rupees: 2199, height_mm: 152, custom_mode_allowed: 0 },
     { id: 2, variant_sku: 'MRSH-CF-LJ-1FT', size_label: '1 foot', price: 399900, price_rupees: 3999, height_mm: 305, custom_mode_allowed: 1 },
     { id: 4, variant_sku: 'MRSH-CF-LJ-1.5FT', size_label: '1.5 feet', price: 499900, price_rupees: 4999, height_mm: 457, custom_mode_allowed: 1 },
     { id: 3, variant_sku: 'MRSH-CF-LJ-2FT', size_label: '2 feet', price: 649900, price_rupees: 6499, height_mm: 610, custom_mode_allowed: 1 }
   ];
 
   const merged = mergeBackendVariantsWithDefaults(mockBackendVariants);
-  assert.equal(merged.length, 3);
+  assert.equal(merged.length, 4);
+
+  const var6in = merged.find(v => v.id === 'cf-lj-6in');
+  assert.equal(var6in.price, 2199);
+  assert.equal(var6in.weightLabel, '400 grams'); // Preserved metadata
 
   const var1ft = merged.find(v => v.id === 'cf-lj-1ft');
   assert.equal(var1ft.price, 3999);
@@ -36,12 +41,14 @@ test('Dynamic Pricing 2: mergeBackendVariantsWithDefaults handles paise without 
   } = await loadModule('src/lib/api/customForge.ts');
 
   const mockBackendVariants = [
+    { id: 1, variant_sku: 'MRSH-CF-LJ-6IN', price: 239900 },
     { id: 2, variant_sku: 'MRSH-CF-LJ-1FT', price: 419900 },
     { id: 4, variant_sku: 'MRSH-CF-LJ-1.5FT', price: 529900 },
     { id: 3, variant_sku: 'MRSH-CF-LJ-2FT', price: 699900 }
   ];
 
   const merged = mergeBackendVariantsWithDefaults(mockBackendVariants);
+  assert.equal(merged.find(v => v.id === 'cf-lj-6in').price, 2399);
   assert.equal(merged.find(v => v.id === 'cf-lj-1ft').price, 4199);
   assert.equal(merged.find(v => v.id === 'cf-lj-1.5ft').price, 5299);
   assert.equal(merged.find(v => v.id === 'cf-lj-2ft').price, 6999);
@@ -53,10 +60,10 @@ test('Dynamic Pricing 3: Graceful fallback when backend returns empty or invalid
   } = await loadModule('src/lib/api/customForge.ts');
 
   const mergedEmpty = mergeBackendVariantsWithDefaults([]);
-  assert.deepEqual(mergedEmpty.map(v => v.price), [3699, 4999, 5999]);
+  assert.deepEqual(mergedEmpty.map(v => v.price), [1999, 3699, 4999, 5999]);
 
   const mergedNull = mergeBackendVariantsWithDefaults(null);
-  assert.deepEqual(mergedNull.map(v => v.price), [3699, 4999, 5999]);
+  assert.deepEqual(mergedNull.map(v => v.price), [1999, 3699, 4999, 5999]);
 });
 
 test('Dynamic Pricing 4: calculateLadyJusticePrice reflects dynamic edition prices accurately with add-ons', async () => {

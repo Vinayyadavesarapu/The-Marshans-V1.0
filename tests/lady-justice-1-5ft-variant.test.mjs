@@ -18,8 +18,15 @@ test('1.5 FT Lady Justice Edition (MRSH-CF-LJ-1.5FT) Suite', async (t) => {
     validateCustomForgeCustomization
   } = await loadModule('src/lib/api/customForge.ts');
 
-  await t.test('1. Catalog definition: 1.5 FT edition exists alongside 1 FT and 2 FT with exact SKU MRSH-CF-LJ-1.5FT', () => {
-    assert.equal(LADY_JUSTICE_VARIANTS.length, 3, 'Must display exactly 3 size options on storefront');
+  await t.test('1. Catalog definition: all 4 sizes exist with exact SKU MRSH-CF-LJ-1.5FT', () => {
+    assert.equal(LADY_JUSTICE_VARIANTS.length, 4, 'Must display exactly 4 size options on storefront');
+
+    const v6in = LADY_JUSTICE_VARIANTS.find(v => v.id === 'cf-lj-6in');
+    assert.ok(v6in, '6 inches edition must be present and selectable');
+    assert.equal(v6in.backendVariantId, 1);
+    assert.equal(v6in.sku, 'MRSH-CF-LJ-6IN');
+    assert.equal(v6in.heightMm, 152);
+    assert.equal(v6in.customModeAllowed, false);
 
     const v1ft = LADY_JUSTICE_VARIANTS.find(v => v.id === 'cf-lj-1ft');
     assert.ok(v1ft, '1 FT edition must be present');

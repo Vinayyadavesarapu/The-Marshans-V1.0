@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadModule, installBrowser, installFetch } from './helpers/load.mjs';
 
-test('Variant ID Regression 1: LADY_JUSTICE_VARIANTS defines exact slugs cf-lj-1ft, cf-lj-1.5ft, cf-lj-2ft and backend IDs', async () => {
+test('Variant ID Regression 1: LADY_JUSTICE_VARIANTS defines exact slugs cf-lj-6in, cf-lj-1ft, cf-lj-1.5ft, cf-lj-2ft and backend IDs', async () => {
   const {
     LADY_JUSTICE_VARIANTS,
     resolveVariantNumericId,
@@ -11,13 +11,27 @@ test('Variant ID Regression 1: LADY_JUSTICE_VARIANTS defines exact slugs cf-lj-1
     VARIANT_KEY_MAP
   } = await loadModule('src/lib/api/customForge.ts');
 
-  assert.equal(LADY_JUSTICE_VARIANTS.length, 3);
+  assert.equal(LADY_JUSTICE_VARIANTS.length, 4);
+
+  // 6 inches
+  const v6 = LADY_JUSTICE_VARIANTS.find(v => v.id === 'cf-lj-6in');
+  assert.ok(v6);
+  assert.equal(v6.backendVariantId, 1);
+  assert.equal(v6.sizeLabel, '6 inches');
+  assert.equal(v6.sku, 'MRSH-CF-LJ-6IN');
+  assert.equal(v6.heightMm, 152);
+  assert.equal(v6.price, 1999);
+  assert.equal(v6.customModeAllowed, false);
+  assert.equal(resolveVariantNumericId('cf-lj-6in'), 1);
+  assert.equal(resolveVariantKey(1), 'cf-lj-6in');
 
   // 1 foot
   const v12 = LADY_JUSTICE_VARIANTS.find(v => v.id === 'cf-lj-1ft');
   assert.ok(v12);
   assert.equal(v12.backendVariantId, 2);
   assert.equal(v12.sizeLabel, '1 foot');
+  assert.equal(v12.sku, 'MRSH-CF-LJ-1FT');
+  assert.equal(v12.heightMm, 305);
   assert.equal(v12.price, 3699);
   assert.equal(v12.customModeAllowed, true);
   assert.equal(resolveVariantNumericId('cf-lj-1ft'), 2);
@@ -40,14 +54,12 @@ test('Variant ID Regression 1: LADY_JUSTICE_VARIANTS defines exact slugs cf-lj-1
   assert.ok(v24);
   assert.equal(v24.backendVariantId, 3);
   assert.equal(v24.sizeLabel, '2 feet');
+  assert.equal(v24.sku, 'MRSH-CF-LJ-2FT');
+  assert.equal(v24.heightMm, 610);
   assert.equal(v24.price, 5999);
   assert.equal(v24.customModeAllowed, true);
   assert.equal(resolveVariantNumericId('cf-lj-2ft'), 3);
   assert.equal(resolveVariantKey(3), 'cf-lj-2ft');
-
-  // Historical 6 inches preservation
-  assert.equal(resolveVariantNumericId('cf-lj-6in'), 1);
-  assert.equal(resolveVariantKey(1), 'cf-lj-6in');
 });
 
 test('Variant ID Regression 2: Cart preserves slug and numeric variant IDs through add, persist, and reload', async () => {
@@ -58,8 +70,9 @@ test('Variant ID Regression 2: Cart preserves slug and numeric variant IDs throu
   const { resolveVariantNumericId, resolveVariantKey } = await loadModule('src/lib/api/customForge.ts');
   await clearCart();
 
-  // Test all 3 variants added independently
+  // Test all 4 variants added independently
   const variantsToTest = [
+    { slug: 'cf-lj-6in', numId: 1, label: '6 inches', price: 1999, custom: false },
     { slug: 'cf-lj-1ft', numId: 2, label: '1 foot', price: 3699, custom: true, name: 'Adv. A. Sharma' },
     { slug: 'cf-lj-1.5ft', numId: 4, label: '1.5 feet', price: 4999, custom: true, name: 'Adv. P. Mehta' },
     { slug: 'cf-lj-2ft', numId: 3, label: '2 feet', price: 5999, custom: true, name: 'Justice K. Rao' }
@@ -93,16 +106,16 @@ test('Variant ID Regression 2: Cart preserves slug and numeric variant IDs throu
     assert.equal(res.success, true);
   }
 
-  // 1. Verify all 3 in local cart
+  // 1. Verify all 4 in local cart
   const cart = getLocalCart();
-  assert.equal(cart.length, 3);
+  assert.equal(cart.length, 4);
 
   // 2. Simulate page refresh / reload from localStorage
   const { CART_CACHE_KEY } = await loadModule('src/lib/session/cache.ts');
   const rawStorage = localStorage.getItem(CART_CACHE_KEY);
   assert.ok(rawStorage);
   const reloadedCart = JSON.parse(rawStorage);
-  assert.equal(reloadedCart.length, 3);
+  assert.equal(reloadedCart.length, 4);
 
   // 3. Verify each item retains exact variant slug and numeric ID
   for (let i = 0; i < variantsToTest.length; i++) {

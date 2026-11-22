@@ -123,10 +123,10 @@ test('4. Cart persistence and customization preservation through authentication 
 });
 
 test('5. Custom Forge order payload contract and Store 2 isolation', async () => {
-  const { LADY_JUSTICE_VARIANTS, ALL_LADY_JUSTICE_VARIANTS, validateCustomForgeCustomization } = await loadModule('src/lib/api/customForge.ts');
+  const { LADY_JUSTICE_VARIANTS, validateCustomForgeCustomization } = await loadModule('src/lib/api/customForge.ts');
 
-  // Historical 6 inch variant: Custom Mode prohibited
-  const v6 = ALL_LADY_JUSTICE_VARIANTS.find(v => v.id === 'cf-lj-6in');
+  // 6 inch variant: Custom Mode prohibited
+  const v6 = LADY_JUSTICE_VARIANTS.find(v => v.id === 'cf-lj-6in');
   const val6 = validateCustomForgeCustomization(v6, true, {
     name: 'Test Name',
     designation: 'Test',

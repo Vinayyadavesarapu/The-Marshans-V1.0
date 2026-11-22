@@ -55,6 +55,19 @@ export interface CustomForgeSizeVariant {
 
 export const LADY_JUSTICE_VARIANTS: CustomForgeSizeVariant[] = [
   {
+    id: 'cf-lj-6in',
+    backendVariantId: 1,
+    sizeLabel: '6 inches',
+    sku: 'MRSH-CF-LJ-6IN',
+    sizeInches: 6,
+    heightMm: 152,
+    weightLabel: '400 grams',
+    weightGrams: 400,
+    price: 1999, // default fallback; live price 2299 dynamically synced from backend
+    customModeAllowed: false,
+    description: 'Compact desktop statuette with ultra-fine 0.12mm sculptural details.'
+  },
+  {
     id: 'cf-lj-1ft',
     backendVariantId: 2,
     sizeLabel: '1 foot',
@@ -63,7 +76,7 @@ export const LADY_JUSTICE_VARIANTS: CustomForgeSizeVariant[] = [
     heightMm: 305,
     weightLabel: '1 kg',
     weightGrams: 1000,
-    price: 3699,
+    price: 3699, // default fallback; live price 3999 dynamically synced from backend
     customModeAllowed: true,
     description: 'Architectural scale study with optional bespoke personalized nameplate.'
   },
@@ -76,7 +89,7 @@ export const LADY_JUSTICE_VARIANTS: CustomForgeSizeVariant[] = [
     heightMm: 457,
     weightLabel: '1.5 kg',
     weightGrams: 1500,
-    price: 4999,
+    price: 4999, // dynamic from backend (id 4, price_rupees 4999)
     customModeAllowed: true,
     description: 'Grand ceremonial stature with optional bespoke personalized nameplate.'
   },
@@ -89,29 +102,16 @@ export const LADY_JUSTICE_VARIANTS: CustomForgeSizeVariant[] = [
     heightMm: 610,
     weightLabel: '2 kg',
     weightGrams: 2000,
-    price: 5999,
+    price: 5999, // live price synced from backend
     customModeAllowed: true,
     isPopular: true,
     description: 'Heroic courtroom & executive gallery centerpiece with optional bespoke personalized nameplate.'
   }
 ];
 
-export const HISTORICAL_6IN_VARIANT: CustomForgeSizeVariant = {
-  id: 'cf-lj-6in',
-  backendVariantId: 1,
-  sizeLabel: '6 inches',
-  sku: 'MRSH-CF-LJ-6IN',
-  sizeInches: 6,
-  heightMm: 152,
-  weightLabel: '400 grams',
-  weightGrams: 400,
-  price: 2299,
-  customModeAllowed: false,
-  description: 'Compact desktop statuette with ultra-fine 0.12mm sculptural details.'
-};
+export const HISTORICAL_6IN_VARIANT: CustomForgeSizeVariant = LADY_JUSTICE_VARIANTS[0];
 
 export const ALL_LADY_JUSTICE_VARIANTS: CustomForgeSizeVariant[] = [
-  HISTORICAL_6IN_VARIANT,
   ...LADY_JUSTICE_VARIANTS
 ];
 

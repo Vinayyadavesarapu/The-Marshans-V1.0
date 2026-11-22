@@ -124,8 +124,13 @@ test('5. DIRECT URL PROTECTION: Route guards protect retail catalog while homepa
   assert.match(prodPage, /<ProductDetailPage/, 'retains original retail ProductDetailPage');
 });
 
-test('6. LADY JUSTICE VARIANTS & PRICING: Exact 3 sizes with GST inclusive pricing', () => {
-  assert.equal(LADY_JUSTICE_VARIANTS.length, 3, 'Exactly 3 size editions');
+test('6. LADY JUSTICE VARIANTS & PRICING: Exact 4 sizes with GST inclusive pricing', () => {
+  assert.equal(LADY_JUSTICE_VARIANTS.length, 4, 'Exactly 4 size editions');
+
+  const v6in = LADY_JUSTICE_VARIANTS.find((v) => v.sizeLabel === '6 inches');
+  assert.ok(v6in, '6 inches variant exists');
+  assert.equal(v6in.price, 1999, '6 inches price is ₹1,999');
+  assert.equal(v6in.customModeAllowed, false, '6 inches Custom Mode is unavailable');
 
   const v1ft = LADY_JUSTICE_VARIANTS.find((v) => v.sizeLabel === '1 foot');
   assert.ok(v1ft, '1 foot variant exists');
