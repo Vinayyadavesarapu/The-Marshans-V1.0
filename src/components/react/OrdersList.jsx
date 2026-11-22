@@ -3,6 +3,7 @@ import { onAuthStateChange } from '../../lib/firebase/client';
 import { getOrders, getOrderTracking } from '../../lib/api/orders';
 import { formatPaymentStatus } from '../../lib/api/orderMapper';
 import { loadRazorpayCheckoutScript, createPaymentOrder, verifyPaymentSignature } from '../../lib/api/payments';
+import { syncCustomerSession } from '../../lib/api/customer';
 import AccountNav from './AccountNav';
 
 function getOrderFilterCategory(entry) {
@@ -77,6 +78,7 @@ export default function OrdersList() {
       setUser(currentUser);
       setAuthLoading(false);
       if (currentUser) {
+        syncCustomerSession(currentUser).catch(() => {});
         loadOrders();
       } else {
         setOrders([]);

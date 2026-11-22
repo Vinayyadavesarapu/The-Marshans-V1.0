@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { onAuthStateChange, logOut } from '../../lib/firebase/client';
 import { getOrders } from '../../lib/api/orders';
 import { formatPaymentStatus } from '../../lib/api/orderMapper';
+import { syncCustomerSession } from '../../lib/api/customer';
 import AccountNav from './AccountNav';
 
 export default function AccountDashboard() {
@@ -14,6 +15,7 @@ export default function AccountDashboard() {
       setUser(currentUser);
       setLoading(false);
       if (currentUser) {
+        syncCustomerSession(currentUser).catch(() => {});
         getOrders().then((data) => setOrders(data.orders || [])).catch(() => {});
       }
     });
