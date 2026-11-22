@@ -39,9 +39,9 @@ export interface ApiResponse<T = any> {
 }
 
 export interface CustomForgeSizeVariant {
-  id: 'cf-lj-6in' | 'cf-lj-1ft' | 'cf-lj-2ft' | string;
+  id: 'cf-lj-6in' | 'cf-lj-1ft' | 'cf-lj-1.5ft' | 'cf-lj-2ft' | string;
   backendVariantId: number;
-  sizeLabel: '6 inches' | '1 foot' | '2 feet';
+  sizeLabel: '6 inches' | '1 foot' | '1.5 feet' | '2 feet' | string;
   sku?: string;
   sizeInches?: number;
   heightMm: number;
@@ -55,19 +55,6 @@ export interface CustomForgeSizeVariant {
 
 export const LADY_JUSTICE_VARIANTS: CustomForgeSizeVariant[] = [
   {
-    id: 'cf-lj-6in',
-    backendVariantId: 1,
-    sizeLabel: '6 inches',
-    sku: 'MRSH-CF-LJ-6IN',
-    sizeInches: 6,
-    heightMm: 152,
-    weightLabel: '400 grams',
-    weightGrams: 400,
-    price: 1999,
-    customModeAllowed: false,
-    description: 'Compact desktop statuette with ultra-fine 0.12mm sculptural details.'
-  },
-  {
     id: 'cf-lj-1ft',
     backendVariantId: 2,
     sizeLabel: '1 foot',
@@ -79,6 +66,19 @@ export const LADY_JUSTICE_VARIANTS: CustomForgeSizeVariant[] = [
     price: 3699,
     customModeAllowed: true,
     description: 'Architectural scale study with optional bespoke personalized nameplate.'
+  },
+  {
+    id: 'cf-lj-1.5ft',
+    backendVariantId: 4,
+    sizeLabel: '1.5 feet',
+    sku: 'MRSH-CF-LJ-1.5FT',
+    sizeInches: 18,
+    heightMm: 457,
+    weightLabel: '1.5 kg',
+    weightGrams: 1500,
+    price: 4999,
+    customModeAllowed: true,
+    description: 'Grand ceremonial stature with optional bespoke personalized nameplate.'
   },
   {
     id: 'cf-lj-2ft',
@@ -96,39 +96,64 @@ export const LADY_JUSTICE_VARIANTS: CustomForgeSizeVariant[] = [
   }
 ];
 
+export const HISTORICAL_6IN_VARIANT: CustomForgeSizeVariant = {
+  id: 'cf-lj-6in',
+  backendVariantId: 1,
+  sizeLabel: '6 inches',
+  sku: 'MRSH-CF-LJ-6IN',
+  sizeInches: 6,
+  heightMm: 152,
+  weightLabel: '400 grams',
+  weightGrams: 400,
+  price: 2299,
+  customModeAllowed: false,
+  description: 'Compact desktop statuette with ultra-fine 0.12mm sculptural details.'
+};
+
+export const ALL_LADY_JUSTICE_VARIANTS: CustomForgeSizeVariant[] = [
+  HISTORICAL_6IN_VARIANT,
+  ...LADY_JUSTICE_VARIANTS
+];
+
 export const VARIANT_ID_MAP: Record<string, number> = {
   'cf-lj-6in': 1,
   'cf-lj-1ft': 2,
+  'cf-lj-1.5ft': 4,
   'cf-lj-2ft': 3,
   'mrsh-cf-lj-6in': 1,
   'mrsh-cf-lj-1ft': 2,
+  'mrsh-cf-lj-1.5ft': 4,
   'mrsh-cf-lj-2ft': 3,
   '1': 1,
   '2': 2,
-  '3': 3
+  '3': 3,
+  '4': 4
 };
 
 export const VARIANT_KEY_MAP: Record<string, string> = {
   '1': 'cf-lj-6in',
   '2': 'cf-lj-1ft',
   '3': 'cf-lj-2ft',
+  '4': 'cf-lj-1.5ft',
   'cf-lj-6in': 'cf-lj-6in',
   'cf-lj-1ft': 'cf-lj-1ft',
+  'cf-lj-1.5ft': 'cf-lj-1.5ft',
   'cf-lj-2ft': 'cf-lj-2ft',
   'mrsh-cf-lj-6in': 'cf-lj-6in',
   'mrsh-cf-lj-1ft': 'cf-lj-1ft',
+  'mrsh-cf-lj-1.5ft': 'cf-lj-1.5ft',
   'mrsh-cf-lj-2ft': 'cf-lj-2ft'
 };
 
 export function resolveVariantNumericId(id: string | number | undefined | null): number {
   if (typeof id === 'number' && Number.isInteger(id) && id > 0) return id;
   const key = String(id || '').trim().toLowerCase();
-  return VARIANT_ID_MAP[key] || 1;
+  return VARIANT_ID_MAP[key] || 2;
 }
 
 export function resolveVariantKey(id: string | number | undefined | null): string {
   const key = String(id || '').trim().toLowerCase();
-  return VARIANT_KEY_MAP[key] || (key.startsWith('cf-lj-') ? key : 'cf-lj-6in');
+  return VARIANT_KEY_MAP[key] || (key.startsWith('cf-lj-') ? key : 'cf-lj-1ft');
 }
 
 export interface CustomForgeCustomizationInput {

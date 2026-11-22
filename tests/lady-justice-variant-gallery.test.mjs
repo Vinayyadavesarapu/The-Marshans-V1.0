@@ -105,7 +105,7 @@ test('6. CheckoutForm updates payable amount and order confirmation with applied
   const checkout = read('src/components/react/CheckoutForm.jsx');
 
   // Submit button displays finalPayableTotal
-  assert.match(checkout, /Authorize & Confirm Order \(₹\$\{finalPayableTotal\.toLocaleString\('en-IN'\)\}\)/);
+  assert.match(checkout, /(Authorize & Confirm Order|Pay Securely with Razorpay) \(₹\$\{finalPayableTotal\.toLocaleString\('en-IN'\)\}\)/);
 
   // Custom Forge order clears coupon upon payment success
   assert.match(checkout, /clearAppliedCoupon\(\);[\s\S]*?window\.location\.href = `\/order-confirmation\?orderNumber=\$\{encodeURIComponent\(orderNumber\)\}&total=\$\{finalPayableTotal\}`;/);

@@ -145,14 +145,13 @@ test('valid 6-digit PIN proceeds directly to order creation and Razorpay — no 
   assert.equal(typeof rzp.options.handler, 'function', 'existing verification handler is wired');
 });
 
-test('valid PIN with Cash on Delivery places the order directly — no serviceability call', async () => {
-  const { calls, razorpay, win } = await runCheckout({ pin: '521456', paymentMethod: 'cod' });
+test('valid PIN with Razorpay payment initiates checkout directly — no serviceability call', async () => {
+  const { calls, razorpay } = await runCheckout({ pin: '521456' });
   const p = paths(calls);
   assert.ok(!p.some((x) => x.includes('/serviceability')));
   assert.ok(p.includes('POST /api/orders'));
-  assert.ok(!p.includes('POST /api/payments/create'), 'COD does not create a Razorpay order');
-  assert.equal(razorpay.instances.length, 0);
-  assert.match(win.location.href, /\/order-confirmation\?orderNumber=MRS-77/);
+  assert.ok(p.includes('POST /api/payments/create'));
+  assert.equal(razorpay.instances.length, 1);
 });
 
 test('invalid PIN is still rejected before any order, payment or serviceability request', async () => {

@@ -44,7 +44,7 @@ export default function CheckoutForm() {
   const [shippingPolicy, setShippingPolicy] = useState(getCachedShippingPolicy());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('upi');
+  const [paymentMethod, setPaymentMethod] = useState('razorpay');
   const [pendingOrder, setPendingOrder] = useState(null);
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [selectedAddressId, setSelectedAddressId] = useState(null);
@@ -265,12 +265,6 @@ export default function CheckoutForm() {
       if (hasCustomForgeItem) {
         const cfItems = items.filter(it => it.options?.is_custom_forge);
         if (cfItems.length > 0) {
-          if (paymentMethod === 'cod') {
-            setError('Custom Forge pieces are precision made-to-order and require online payment authorization.');
-            setLoading(false);
-            return;
-          }
-
           const scriptReady = await loadRazorpayCheckoutScript();
           if (!scriptReady || typeof window === 'undefined' || !window.Razorpay) {
             setError('Unable to initialize secure payment gateway. Please check your connection.');
@@ -467,31 +461,16 @@ export default function CheckoutForm() {
       }
 
       // -------------------------------------------------------------
-      // STANDARD RETAIL CHECKOUT FLOW (UNCHANGED)
+      // STANDARD RETAIL CHECKOUT FLOW (RAZORPAY SECURE GATEWAY)
       // -------------------------------------------------------------
       // Contract-shaped payload (shipping_address.{name,phone,address,city,state,pincode}, items[].product_id).
       // No prices/totals are sent: the backend recomputes everything from its own catalogue.
-      const payload = buildOrderPayload(formData, items, paymentMethod, appliedCoupon?.code);
-
-      // Handle COD (Cash on Delivery)
-      if (paymentMethod === 'cod') {
-        const res = await createOrder(payload);
-        if (res.success) {
-          clearCart();
-          clearAppliedCoupon();
-          setPendingOrder(null);
-          window.location.href = `/order-confirmation?orderNumber=${encodeURIComponent(res.orderNumber)}&total=${finalPayableTotal}`;
-        } else {
-          setLoading(false);
-          setError(res.error || 'Failed to place order. Please check connection and try again.');
-        }
-        return;
-      }
+      const payload = buildOrderPayload(formData, items, 'RAZORPAY', appliedCoupon?.code);
 
       // Handle Online Payment (UPI, Card, NetBanking via Razorpay Standard Checkout)
       const scriptReady = await loadRazorpayCheckoutScript();
       if (!scriptReady || typeof window === 'undefined' || !window.Razorpay) {
-        setError('Unable to initialize secure payment gateway. Please check your connection or choose Cash on Delivery.');
+        setError('Unable to initialize secure payment gateway. Please check your connection and retry.');
         setLoading(false);
         return;
       }
@@ -534,7 +513,7 @@ export default function CheckoutForm() {
 
       const rzpKey = payInit.key_id || (typeof window !== 'undefined' && window.__PUBLIC_RAZORPAY_KEY_ID__) || import.meta.env.PUBLIC_RAZORPAY_KEY_ID;
       if (!rzpKey) {
-        setError('Payment gateway configuration is missing. Please select Cash on Delivery or contact customer support.');
+        setError('Payment gateway configuration is missing. Please contact customer support.');
         setLoading(false);
         return;
       }
@@ -559,7 +538,7 @@ export default function CheckoutForm() {
         modal: {
           ondismiss: () => {
             setLoading(false);
-            setError('Payment window was closed before completion. Your shopping bag is intact. You can retry payment below or choose Cash on Delivery.');
+            setError('Payment window was closed before completion. Your shopping bag is intact. You can retry payment below.');
           }
         },
         handler: async (response) => {
@@ -812,58 +791,14 @@ export default function CheckoutForm() {
               <h3>Payment Protocol</h3>
             </div>
 
-            <div className="payment-options-grid">
-              <label className={`payment-option ${paymentMethod === 'upi' ? 'selected' : ''}`}>
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  value="upi"
-                  checked={paymentMethod === 'upi'}
-                  onChange={() => handlePaymentMethodChange('upi')}
-                />
+            <div className="payment-options-grid single-payment-option">
+              <div className="payment-option selected active-razorpay-option">
                 <div className="payment-opt-info">
-                  <strong>Instant UPI</strong>
-                  <p>Google Pay, PhonePe, Paytm, BHIM</p>
+                  <strong>Pay Securely with Razorpay</strong>
+                  <p><strong>Instant UPI</strong> (Google Pay, PhonePe, Paytm, BHIM), Credit / Debit Cards, NetBanking</p>
                 </div>
-                <span className="pay-badge">Instant</span>
-              </label>
-
-              <label className={`payment-option ${paymentMethod === 'card' ? 'selected' : ''}`}>
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  value="card"
-                  checked={paymentMethod === 'card'}
-                  onChange={() => handlePaymentMethodChange('card')}
-                />
-                <div className="payment-opt-info">
-                  <strong>Credit / Debit Card</strong>
-                  <p>Visa, Mastercard, RuPay, Amex</p>
-                </div>
-                <span className="pay-badge">Secure</span>
-              </label>
-
-              {!items.some(it => it.options?.is_custom_forge) ? (
-                <label className={`payment-option ${paymentMethod === 'cod' ? 'selected' : ''}`}>
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value="cod"
-                    checked={paymentMethod === 'cod'}
-                    onChange={() => handlePaymentMethodChange('cod')}
-                  />
-                  <div className="payment-opt-info">
-                    <strong>Cash on Delivery (COD)</strong>
-                    <p>Pay cash upon air express courier arrival</p>
-                  </div>
-                  <span className="pay-badge">Standard</span>
-                </label>
-              ) : (
-                <div className="cf-online-only-note">
-                  <span className="cf-lock-icon">🔒</span>
-                  <span>Custom Forge made-to-order artifacts require online payment authorization (Instant UPI, Cards, NetBanking).</span>
-                </div>
-              )}
+                <span className="pay-badge">Instant &amp; Secure</span>
+              </div>
             </div>
           </div>
 
@@ -872,7 +807,7 @@ export default function CheckoutForm() {
             disabled={loading}
             className="btn btn-primary place-order-submit-btn"
           >
-            {loading ? 'Fabricating & Placing Order...' : `Authorize & Confirm Order (₹${finalPayableTotal.toLocaleString('en-IN')})`}
+            {loading ? 'Connecting Gateway...' : `Pay Securely with Razorpay (₹${finalPayableTotal.toLocaleString('en-IN')})`}
           </button>
         </form>
       </div>

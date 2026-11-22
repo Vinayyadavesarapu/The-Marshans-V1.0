@@ -199,7 +199,6 @@ export default function OrderSuccess() {
           const retailOrder = await getOrderById(orderRef);
           if (retailOrder) {
             const payStatus = String(retailOrder.payment_status || retailOrder.paymentStatus || '').toLowerCase();
-            const isCod = String(retailOrder.payment_method || retailOrder.paymentMethod || '').toLowerCase() === 'cod';
 
             const formattedItems = (retailOrder.items || []).map((it) => ({
               id: it.id,
@@ -218,18 +217,18 @@ export default function OrderSuccess() {
               material_charge: it.material_charge
             }));
 
-            if (payStatus === 'paid' || isCod) {
+            if (payStatus === 'paid') {
               setOrderState({
                 status: 'confirmed',
                 orderNumber: retailOrder.order_number || retailOrder.orderNumber || orderRef,
-                paymentId: queryPaymentId || retailOrder.paymentId || (isCod ? 'CASH_ON_DELIVERY' : 'VERIFIED_GATEWAY'),
+                paymentId: queryPaymentId || retailOrder.paymentId || 'VERIFIED_GATEWAY',
                 total: String(retailOrder.total_amount || retailOrder.total || queryTotal),
                 subtotal: retailOrder.subtotal || 0,
                 shippingAmount: retailOrder.shipping_amount ?? retailOrder.shippingAmount ?? 0,
                 discountAmount: retailOrder.discount_amount ?? retailOrder.discountAmount ?? 0,
                 couponCode: retailOrder.coupon_code || '',
-                paymentMethod: isCod ? 'Cash on Delivery' : (retailOrder.payment_method || retailOrder.paymentMethod || 'Online Payment (Razorpay)'),
-                paymentStatus: isCod ? 'CASH ON DELIVERY' : 'PAID',
+                paymentMethod: retailOrder.payment_method || retailOrder.paymentMethod || 'Online Payment (Razorpay)',
+                paymentStatus: 'PAID',
                 customer: {
                   name: retailOrder.shipping_address?.name || retailOrder.customer_name || user.displayName || 'Marshan Collector',
                   email: retailOrder.customer_email || user.email || '',

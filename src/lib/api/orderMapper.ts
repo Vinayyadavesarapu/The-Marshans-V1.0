@@ -123,15 +123,25 @@ export function formatPaymentStatus(status: unknown): FormattedPaymentStatus {
     case 'refunded':
       return { key: 'refunded', label: 'Refunded', badgeClass: 'payment-refunded', canRetryPayment: false };
     case 'pending':
+    case 'pending_payment':
     default:
       return { key: 'pending', label: 'Pending Payment', badgeClass: 'payment-pending', canRetryPayment: true };
   }
 }
 
-/** "READY_TO_SHIP" / "quality check" -> "Ready To Ship" / "Quality Check". */
-export function formatFulfillmentStatus(raw: unknown): string {
+/** "READY_TO_SHIP" / "quality check" -> "Ready To Ship" / "Quality Check". Unpaid orders reflect payment status. */
+export function formatFulfillmentStatus(raw: unknown, paymentStatus?: unknown): string {
+  const payClean = str(paymentStatus).toLowerCase().trim();
+  if (payClean === 'pending' || payClean === 'pending_payment') {
+    return 'Pending Payment';
+  }
+  if (payClean === 'failed') {
+    return 'Payment Failed';
+  }
   const text = str(raw).replace(/[_\s]+/g, ' ').trim();
-  if (!text) return DEFAULT_STATUS;
+  if (!text || text.toLowerCase() === 'pending_payment' || text.toLowerCase() === 'pending') {
+    return payClean === 'paid' ? 'Order Placed' : 'Pending Payment';
+  }
   return text
     .toLowerCase()
     .split(' ')
@@ -238,7 +248,7 @@ export function normalizeOrder(raw: any): Order {
     shipping_amount: rupees(order, 'shipping_charge', storeId),
     discount_amount: rupees(order, 'discount_total', storeId),
     coupon_code: order.coupon_code ? str(order.coupon_code) : undefined,
-    status: formatFulfillmentStatus(order.fulfillment_status || order.production_status || order.status),
+    status: formatFulfillmentStatus(order.fulfillment_status || order.production_status || order.status, order.payment_status),
     payment_status: order.payment_status ? str(order.payment_status) : undefined,
     payment_method: order.payment_method ? str(order.payment_method) : undefined,
     gateway_order_id: order.gateway_order_id ? str(order.gateway_order_id) : undefined,

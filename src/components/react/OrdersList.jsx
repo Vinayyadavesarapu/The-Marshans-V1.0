@@ -10,7 +10,10 @@ function getOrderFilterCategory(entry) {
   const status = String(entry?.status || '').toLowerCase();
   const paymentStatus = String(entry?.payment_status || '').toLowerCase();
 
-  if (status.includes('cancel') || paymentStatus.includes('cancel') || paymentStatus === 'failed') {
+  if (paymentStatus === 'pending' || paymentStatus === 'pending_payment' || status.includes('pending payment') || status.includes('awaiting payment')) {
+    return 'pending';
+  }
+  if (paymentStatus === 'failed' || status.includes('cancel') || paymentStatus.includes('cancel')) {
     return 'cancelled';
   }
   if (status.includes('deliver') || status.includes('complete')) {
@@ -138,7 +141,8 @@ export default function OrdersList() {
   // Filter calculation & tab counts
   const { filteredOrders, counts } = useMemo(() => {
     const countsMap = {
-      all: orders.length,
+      all: 0,
+      pending: 0,
       processing: 0,
       shipped: 0,
       delivered: 0,
@@ -147,13 +151,18 @@ export default function OrdersList() {
 
     orders.forEach((ord) => {
       const cat = getOrderFilterCategory(ord);
-      if (countsMap[cat] !== undefined) {
-        countsMap[cat] += 1;
+      if (cat === 'pending') {
+        countsMap.pending += 1;
+      } else {
+        countsMap.all += 1;
+        if (countsMap[cat] !== undefined) {
+          countsMap[cat] += 1;
+        }
       }
     });
 
     const list = activeFilter === 'all'
-      ? orders
+      ? orders.filter((ord) => getOrderFilterCategory(ord) !== 'pending')
       : orders.filter((ord) => getOrderFilterCategory(ord) === activeFilter);
 
     return { filteredOrders: list, counts: countsMap };
@@ -287,6 +296,7 @@ export default function OrdersList() {
 
   const FILTER_TABS = [
     { id: 'all', label: 'All Orders', count: counts.all },
+    ...(counts.pending > 0 ? [{ id: 'pending', label: 'Pending Payment', count: counts.pending }] : []),
     { id: 'processing', label: 'Processing', count: counts.processing },
     { id: 'shipped', label: 'Shipped', count: counts.shipped },
     { id: 'delivered', label: 'Delivered', count: counts.delivered },
@@ -352,19 +362,57 @@ export default function OrdersList() {
             <button type="button" onClick={loadOrders} className="btn btn-outline btn-sm">Refresh Orders ↻</button>
           </div>
         </div>
+      ) : activeFilter === 'all' && filteredOrders.length === 0 && counts.pending > 0 ? (
+        <div className="orders-empty-state">
+          <div className="orders-box-icon">⏳</div>
+          <h2>Payment Authorization Pending</h2>
+          <p>You have {counts.pending} order{counts.pending > 1 ? 's' : ''} awaiting payment completion. Confirm payment to begin fabrication and dispatch.</p>
+          <div className="empty-actions-row">
+            <button type="button" onClick={() => setActiveFilter('pending')} className="btn btn-warning">
+              Complete Payment ({counts.pending}) →
+            </button>
+          </div>
+        </div>
       ) : filteredOrders.length === 0 ? (
         <div className="orders-empty-state">
           <div className="orders-box-icon">🔍</div>
           <h2>No {FILTER_TABS.find((t) => t.id === activeFilter)?.label || ''} Orders</h2>
           <p>You do not have any orders matching the selected status filter.</p>
           <div className="empty-actions-row">
-            <button type="button" onClick={() => setActiveFilter('all')} className="btn btn-primary btn-sm">
-              View All Orders ({counts.all})
+            <button type="button" onClick={() => setActiveFilter(counts.all > 0 ? 'all' : 'pending')} className="btn btn-primary btn-sm">
+              {counts.all > 0 ? `View All Orders (${counts.all})` : `View Pending Orders (${counts.pending})`}
             </button>
           </div>
         </div>
       ) : (
         <div className="orders-list-layout">
+          {counts.pending > 0 && activeFilter !== 'pending' && (
+            <div className="pending-orders-banner" style={{
+              background: '#fffbeb',
+              border: '1px solid #fde68a',
+              borderRadius: '8px',
+              padding: '12px 16px',
+              marginBottom: '16px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '12px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#92400e', fontSize: '14px', fontWeight: 600 }}>
+                <span style={{ fontSize: '18px' }}>⚠️</span>
+                <span>You have {counts.pending} order{counts.pending > 1 ? 's' : ''} awaiting payment authorization.</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveFilter('pending')}
+                className="btn btn-warning btn-sm"
+                style={{ fontWeight: 600 }}
+              >
+                Complete Payment ({counts.pending}) →
+              </button>
+            </div>
+          )}
           <div className="orders-feed-header">
             <span className="orders-count-tag">
               Showing {filteredOrders.length} {activeFilter !== 'all' ? activeFilter : ''} Dispatches
@@ -377,7 +425,7 @@ export default function OrdersList() {
           <div className="orders-feed">
             {filteredOrders.map((ord) => {
               const paymentInfo = formatPaymentStatus(ord.payment_status);
-              const isUnpaid = paymentInfo.canRetryPayment;
+              const isUnpaid = paymentInfo.canRetryPayment || ord.payment_status === 'pending' || ord.payment_status === 'pending_payment' || ord.payment_status === 'failed';
               const hasAwb = Boolean(ord.tracking_no && String(ord.tracking_no).trim() !== '');
 
               return (
@@ -399,8 +447,8 @@ export default function OrdersList() {
                       <span className={`payment-tag ${paymentInfo.badgeClass}`}>
                         {paymentInfo.label}
                       </span>
-                      <span className={`status-tag status-${(ord.status || 'confirmed').toLowerCase().replace(/\s+/g, '-')}`}>
-                        {ord.status || 'Print Queued'}
+                      <span className={`status-tag ${isUnpaid ? (ord.payment_status === 'failed' ? 'status-cancelled' : 'status-pending') : `status-${(ord.status || 'confirmed').toLowerCase().replace(/\s+/g, '-')}`}`}>
+                        {isUnpaid ? (ord.payment_status === 'failed' ? 'Payment Failed' : 'Pending Payment') : (ord.status || 'Fabricating')}
                       </span>
                       <span className="order-total">₹{Number(ord.total_amount).toLocaleString('en-IN')}</span>
                     </div>
@@ -486,7 +534,7 @@ export default function OrdersList() {
                     <div className="shipping-address-snippet">
                       <span>Shipping to: <strong>{ord.shipping_address?.city || 'India'}</strong> ({ord.shipping_address?.postal_code || ord.shipping_address?.postalCode || 'PIN'})</span>
                       {ord.coupon_code && <span className="coupon-used-badge">🎟️ {ord.coupon_code}</span>}
-                      {hasAwb && (
+                      {hasAwb && !isUnpaid && (
                         <span className="awb-quick-tag">
                           Waybill: <strong>{ord.tracking_no}</strong> ({ord.courier || 'Air Express'})
                         </span>
@@ -516,7 +564,7 @@ export default function OrdersList() {
                         onClick={() => setSelectedOrder(ord)}
                         className="btn btn-primary btn-sm track-order-action-btn"
                       >
-                        Track Order →
+                        {isUnpaid ? 'Order Details →' : 'Track Order →'}
                       </button>
                     </div>
                   </div>
@@ -560,17 +608,22 @@ export default function OrdersList() {
                       })}
                     </span>
                   </div>
-                  <span style={{
-                    textTransform: 'uppercase',
-                    fontSize: '11px',
-                    padding: '3px 8px',
-                    borderRadius: '4px',
-                    background: selectedOrder.status === 'Delivered' ? '#dcfce7' : '#e0f2fe',
-                    color: selectedOrder.status === 'Delivered' ? '#15803d' : '#0369a1',
-                    fontWeight: 700
-                  }}>
-                    {trackingInfo?.current_status || selectedOrder.status}
-                  </span>
+                  {(() => {
+                    const isModalUnpaid = formatPaymentStatus(selectedOrder.payment_status).canRetryPayment || selectedOrder.payment_status === 'pending' || selectedOrder.payment_status === 'pending_payment' || selectedOrder.payment_status === 'failed';
+                    return (
+                      <span style={{
+                        textTransform: 'uppercase',
+                        fontSize: '11px',
+                        padding: '3px 8px',
+                        borderRadius: '4px',
+                        background: isModalUnpaid ? (selectedOrder.payment_status === 'failed' ? '#fee2e2' : '#fef3c7') : selectedOrder.status === 'Delivered' ? '#dcfce7' : '#e0f2fe',
+                        color: isModalUnpaid ? (selectedOrder.payment_status === 'failed' ? '#b91c1c' : '#92400e') : selectedOrder.status === 'Delivered' ? '#15803d' : '#0369a1',
+                        fontWeight: 700
+                      }}>
+                        {isModalUnpaid ? (selectedOrder.payment_status === 'failed' ? 'Payment Failed' : 'Pending Payment') : (trackingInfo?.current_status || selectedOrder.status)}
+                      </span>
+                    );
+                  })()}
                 </div>
 
                 {selectedOrder.transaction_id && (
@@ -578,148 +631,61 @@ export default function OrdersList() {
                     Transaction Ref: <code>{selectedOrder.transaction_id}</code>
                   </span>
                 )}
-
-                {formatPaymentStatus(selectedOrder.payment_status).canRetryPayment && (
-                  <div className="modal-retry-notice">
-                    <p>This order is currently pending payment. Authorize the transaction to advance your piece into the manufacturing queue.</p>
-                    <button
-                      type="button"
-                      onClick={(e) => handleRetryPayment(selectedOrder, e)}
-                      disabled={retryingOrderId === selectedOrder.id}
-                      className="btn btn-warning btn-sm"
-                    >
-                      {retryingOrderId === selectedOrder.id ? 'Connecting Gateway...' : `Authorize & Pay ₹${Number(selectedOrder.total_amount).toLocaleString('en-IN')} →`}
-                    </button>
-                  </div>
-                )}
               </div>
 
-              {/* STAGE 1: ORDER PROCESSING & FABRICATION TIMELINE */}
+              {/* STAGE 1 & 2: FABRICATION & LOGISTICS (ONLY IF PAID) OR PAYMENT AUTHORIZATION NOTICE */}
               {(() => {
-                const isCustomForge = String(selectedOrder.order_number || selectedOrder.id).startsWith('CF-') || String(selectedOrder.status || '').includes('Print');
-                const rawStatus = String(selectedOrder.status || '').toLowerCase();
+                const isModalUnpaid = formatPaymentStatus(selectedOrder.payment_status).canRetryPayment || selectedOrder.payment_status === 'pending' || selectedOrder.payment_status === 'pending_payment' || selectedOrder.payment_status === 'failed';
 
-                if (isCustomForge) {
-                  // Custom Forge 8-Stage Pipeline
-                  const stages = [
-                    { key: 'placed', label: 'Order Placed', desc: 'Parameters verified' },
-                    { key: 'print', label: '3D Printing', desc: '0.12mm precision layer array' },
-                    { key: 'post', label: 'Post Processing', desc: 'Curing & micro-finishing' },
-                    { key: 'plate', label: 'Nameplate Fabrication', desc: 'Precision CNC/laser engraving' },
-                    { key: 'qc', label: 'Quality Inspection', desc: 'Weight & balance verification' },
-                    { key: 'ready', label: 'Ready to Ship', desc: 'Protective packaging & seal' },
-                    { key: 'shipped', label: 'Dispatched', desc: 'Air courier transit' },
-                    { key: 'delivered', label: 'Delivered', desc: 'Handed over to collector' }
-                  ];
-
-                  const getStageIndex = (s) => {
-                    if (s.includes('deliver') || s.includes('complete')) return 7;
-                    if (s.includes('ship') || s.includes('transit') || s.includes('dispatch') || s.includes('out_for_delivery')) return 6;
-                    if (s.includes('ready')) return 5;
-                    if (s.includes('quality') || s.includes('qc') || s.includes('inspect')) return 4;
-                    if (s.includes('nameplate') || s.includes('plate') || s.includes('fabricat')) return 3;
-                    if (s.includes('post') || s.includes('cure') || s.includes('finish')) return 2;
-                    if (s.includes('print') || s.includes('slic')) return 1;
-                    return 0;
-                  };
-
-                  const currentIdx = getStageIndex(rawStatus);
-
+                if (isModalUnpaid) {
+                  const isFailed = selectedOrder.payment_status === 'failed';
                   return (
-                    <div className="modal-section-card">
-                      <div className="timeline-card-header">
-                        <h4 className="modal-section-title">Custom Forge Fabrication Queue</h4>
-                        <span className="cf-queue-pill">Live Farm Status</span>
+                    <div className="modal-section-card payment-authorization-card" style={{
+                      textAlign: 'center',
+                      padding: '32px 20px',
+                      background: isFailed ? '#fff5f5' : '#fffbeb',
+                      border: `1px solid ${isFailed ? '#fecaca' : '#fde68a'}`,
+                      borderRadius: '12px',
+                      margin: '16px 0'
+                    }}>
+                      <div style={{ fontSize: '38px', marginBottom: '12px' }}>
+                        {isFailed ? '⚠️' : '⏳'}
                       </div>
-                      <div className="cf-stages-timeline">
-                        {stages.map((stg, i) => {
-                          const isDone = i < currentIdx;
-                          const isCurrent = i === currentIdx;
-                          const isFuture = i > currentIdx;
-                          return (
-                            <div key={stg.key} className={`cf-timeline-node ${isDone ? 'node-done' : isCurrent ? 'node-current' : 'node-future'}`}>
-                              <div className="node-marker">
-                                {isDone ? '✓' : isCurrent ? '●' : i + 1}
-                              </div>
-                              <div className="node-details">
-                                <strong className="node-title">{stg.label}</strong>
-                                <span className="node-desc">{stg.desc}</span>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
+                      <h4 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '8px', color: isFailed ? '#991b1b' : '#92400e' }}>
+                        {isFailed ? 'Payment Authorization Failed' : 'Payment Authorization Required'}
+                      </h4>
+                      <p style={{ fontSize: '14px', color: '#4b5563', maxWidth: '440px', margin: '0 auto 20px', lineHeight: '1.5' }}>
+                        {isFailed
+                          ? 'Your payment authorization attempt did not complete. Complete payment securely via Razorpay to confirm your order and enter the fabrication queue.'
+                          : 'This order is currently pending payment authorization. Please complete payment using Razorpay to confirm your order and begin precision fabrication.'}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={(e) => handleRetryPayment(selectedOrder, e)}
+                        disabled={retryingOrderId === selectedOrder.id}
+                        className="btn btn-warning"
+                        style={{ padding: '12px 28px', fontSize: '15px', fontWeight: 700, borderRadius: '8px' }}
+                      >
+                        {retryingOrderId === selectedOrder.id
+                          ? 'Connecting Gateway...'
+                          : isFailed
+                            ? `Retry Payment (₹${Number(selectedOrder.total_amount).toLocaleString('en-IN')}) →`
+                            : `Complete Payment (₹${Number(selectedOrder.total_amount).toLocaleString('en-IN')}) →`}
+                      </button>
                     </div>
                   );
                 }
 
-                // Retail 7-Stage Pipeline
-                const isDelivered = rawStatus.includes('deliver');
-                const isShipped = isDelivered || rawStatus.includes('ship') || rawStatus.includes('transit') || rawStatus.includes('dispatch');
-                const isReadyToShip = isShipped || rawStatus.includes('ready');
-                const isProcessing = isReadyToShip || rawStatus.includes('process') || rawStatus.includes('produc');
-                const isPaymentConfirmed = isProcessing || selectedOrder.payment_status === 'paid' || String(selectedOrder.payment_method).toLowerCase() === 'cod';
-                const isPlaced = true;
+                // If PAID, render production pipeline and courier logistics
+                const isCustomForge = String(selectedOrder.order_number || selectedOrder.id).startsWith('CF-') || String(selectedOrder.status || '').includes('Print');
+                const rawStatus = String(selectedOrder.status || '').toLowerCase();
 
-                return (
-                  <div className="modal-section-card">
-                    <h4 className="modal-section-title">Order Fulfillment Progress</h4>
-                    <div className="processing-steps-row">
-                      <div className={`process-step ${isPlaced ? 'step-done' : 'step-current'}`}>
-                        <div className="step-marker">✓</div>
-                        <div className="step-info">
-                          <strong>Order Placed</strong>
-                          <span>{new Date(selectedOrder.created_at || Date.now()).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>
-                        </div>
-                      </div>
-
-                      <div className={`process-step ${isPaymentConfirmed ? 'step-done' : 'step-current'}`}>
-                        <div className="step-marker">{isPaymentConfirmed ? '✓' : '2'}</div>
-                        <div className="step-info">
-                          <strong>Payment Confirmed</strong>
-                          <span>{isPaymentConfirmed ? (selectedOrder.payment_method === 'COD' ? 'COD Confirmed' : 'Authorized') : 'Pending'}</span>
-                        </div>
-                      </div>
-
-                      <div className={`process-step ${isReadyToShip ? 'step-done' : isProcessing ? 'step-active' : 'step-pending'}`}>
-                        <div className="step-marker">{isReadyToShip ? '✓' : isProcessing ? '●' : '3'}</div>
-                        <div className="step-info">
-                          <strong>Processing</strong>
-                          <span>{isReadyToShip ? 'Completed' : isProcessing ? 'In Progress' : 'Queued'}</span>
-                        </div>
-                      </div>
-
-                      <div className={`process-step ${isShipped ? 'step-done' : isReadyToShip ? 'step-active' : 'step-pending'}`}>
-                        <div className="step-marker">{isShipped ? '✓' : isReadyToShip ? '●' : '4'}</div>
-                        <div className="step-info">
-                          <strong>Ready to Ship</strong>
-                          <span>{isShipped ? 'Dispatched' : isReadyToShip ? 'Packaged' : 'Pending'}</span>
-                        </div>
-                      </div>
-
-                      <div className={`process-step ${isDelivered ? 'step-done' : isShipped ? 'step-active' : 'step-pending'}`}>
-                        <div className="step-marker">{isDelivered ? '✓' : isShipped ? '●' : '5'}</div>
-                        <div className="step-info">
-                          <strong>{isDelivered ? 'Delivered' : 'In Transit'}</strong>
-                          <span>{isDelivered ? 'Delivered' : isShipped ? 'Air Express' : 'Pending'}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* STAGE 2: COURIER LOGISTICS & WAYBILL TRACKING */}
-              {(() => {
                 const realAwb = trackingInfo?.tracking_no || selectedOrder.tracking_no;
                 const hasRealAwb = Boolean(realAwb && String(realAwb).trim() !== '');
                 const courierName = trackingInfo?.courier || selectedOrder.courier || 'Velocity Air Express';
                 const trackingUrl = getCarrierTrackingUrl(courierName, realAwb);
-                const rawStatus = String(selectedOrder.status || '').toLowerCase();
                 const isDelivered = rawStatus.includes('deliver');
                 const isShipped = isDelivered || rawStatus.includes('ship') || rawStatus.includes('transit');
-
-                // Estimated delivery date calculation
                 const orderDate = new Date(selectedOrder.created_at || Date.now());
                 const estDelivery = new Date(orderDate.getTime() + (isShipped ? 3 : 5) * 24 * 60 * 60 * 1000);
                 const estDateString = estDelivery.toLocaleDateString('en-IN', {
@@ -729,62 +695,151 @@ export default function OrdersList() {
                 });
 
                 return (
-                  <div className="modal-section-card">
-                    <h4 className="modal-section-title">Logistics & Air Courier Tracking</h4>
-                    {hasRealAwb ? (
-                      <div className="courier-tracking-block">
-                        <div className="carrier-status-summary">
-                          <div>
-                            <span className="courier-field-label">Courier: </span>
-                            <strong className="courier-val">{courierName}</strong>
+                  <>
+                    {/* Fabrication Pipeline */}
+                    <div className="modal-section-card">
+                      <div className="timeline-card-header">
+                        <h4 className="modal-section-title">
+                          {isCustomForge ? 'Custom Forge Fabrication Queue' : 'Order Fulfillment Progress'}
+                        </h4>
+                        {isCustomForge && <span className="cf-queue-pill">Live Farm Status</span>}
+                      </div>
+
+                      {isCustomForge ? (
+                        <div className="cf-stages-timeline">
+                          {[
+                            { key: 'placed', label: 'Order Placed', desc: 'Parameters verified' },
+                            { key: 'print', label: '3D Printing', desc: '0.12mm precision layer array' },
+                            { key: 'post', label: 'Post Processing', desc: 'Curing & micro-finishing' },
+                            { key: 'plate', label: 'Nameplate Fabrication', desc: 'Precision CNC/laser engraving' },
+                            { key: 'qc', label: 'Quality Inspection', desc: 'Weight & balance verification' },
+                            { key: 'ready', label: 'Ready to Ship', desc: 'Protective packaging & seal' },
+                            { key: 'shipped', label: 'Dispatched', desc: 'Air courier transit' },
+                            { key: 'delivered', label: 'Delivered', desc: 'Handed over to collector' }
+                          ].map((stg, i) => {
+                            const getStageIndex = (s) => {
+                              if (s.includes('deliver') || s.includes('complete')) return 7;
+                              if (s.includes('ship') || s.includes('transit') || s.includes('dispatch') || s.includes('out_for_delivery')) return 6;
+                              if (s.includes('ready')) return 5;
+                              if (s.includes('quality') || s.includes('qc') || s.includes('inspect')) return 4;
+                              if (s.includes('nameplate') || s.includes('plate') || s.includes('fabricat')) return 3;
+                              if (s.includes('post') || s.includes('cure') || s.includes('finish')) return 2;
+                              if (s.includes('print') || s.includes('slic')) return 1;
+                              return 0;
+                            };
+                            const currentIdx = getStageIndex(rawStatus);
+                            const isDone = i < currentIdx;
+                            const isCurrent = i === currentIdx;
+                            return (
+                              <div key={stg.key} className={`cf-timeline-node ${isDone ? 'node-done' : isCurrent ? 'node-current' : 'node-future'}`}>
+                                <div className="node-marker">{isDone ? '✓' : isCurrent ? '●' : i + 1}</div>
+                                <div className="node-details">
+                                  <strong className="node-title">{stg.label}</strong>
+                                  <span className="node-desc">{stg.desc}</span>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="processing-steps-row">
+                          <div className="process-step step-done">
+                            <div className="step-marker">✓</div>
+                            <div className="step-info">
+                              <strong>Order Placed</strong>
+                              <span>{orderDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>
+                            </div>
                           </div>
-                          <div>
-                            <span className="courier-field-label">Est. Delivery: </span>
-                            <strong className="courier-val" style={{ color: '#15803d' }}>{estDateString}</strong>
+                          <div className="process-step step-done">
+                            <div className="step-marker">✓</div>
+                            <div className="step-info">
+                              <strong>Payment Confirmed</strong>
+                              <span>Authorized</span>
+                            </div>
+                          </div>
+                          <div className={`process-step ${rawStatus.includes('ready') || isShipped ? 'step-done' : 'step-current'}`}>
+                            <div className="step-marker">{rawStatus.includes('ready') || isShipped ? '✓' : '●'}</div>
+                            <div className="step-info">
+                              <strong>Processing</strong>
+                              <span>{rawStatus.includes('ready') || isShipped ? 'Completed' : 'Queued'}</span>
+                            </div>
+                          </div>
+                          <div className={`process-step ${isShipped ? 'step-done' : rawStatus.includes('ready') ? 'step-current' : 'step-future'}`}>
+                            <div className="step-marker">{isShipped ? '✓' : '4'}</div>
+                            <div className="step-info">
+                              <strong>Ready to Ship</strong>
+                              <span>{isShipped ? 'Dispatched' : 'Pending'}</span>
+                            </div>
+                          </div>
+                          <div className={`process-step ${isDelivered ? 'step-done' : isShipped ? 'step-current' : 'step-future'}`}>
+                            <div className="step-marker">{isDelivered ? '✓' : '5'}</div>
+                            <div className="step-info">
+                              <strong>{isDelivered ? 'Delivered' : 'In Transit'}</strong>
+                              <span>{isDelivered ? 'Delivered' : isShipped ? 'Air Express' : 'Pending'}</span>
+                            </div>
                           </div>
                         </div>
+                      )}
+                    </div>
 
-                        <div className="awb-track-container">
-                          <div className="awb-info-group">
-                            <span className="awb-label">WAYBILL (AWB) NUMBER</span>
-                            <div className="awb-code-row">
-                              <span className="awb-code">{realAwb}</span>
-                              <button
-                                type="button"
-                                onClick={() => handleCopyAwb(realAwb)}
-                                className="copy-awb-btn"
-                                title="Copy AWB Number"
-                              >
-                                {copiedAwb ? '✓ Copied' : 'Copy'}
-                              </button>
+                    {/* Logistics Tracking */}
+                    <div className="modal-section-card">
+                      <h4 className="modal-section-title">Logistics & Air Courier Tracking</h4>
+                      {hasRealAwb ? (
+                        <div className="courier-tracking-block">
+                          <div className="carrier-status-summary">
+                            <div>
+                              <span className="courier-field-label">Courier: </span>
+                              <strong className="courier-val">{courierName}</strong>
+                            </div>
+                            <div>
+                              <span className="courier-field-label">Est. Delivery: </span>
+                              <strong className="courier-val" style={{ color: '#15803d' }}>{estDateString}</strong>
                             </div>
                           </div>
 
-                          {trackingUrl && (
-                            <a
-                              href={trackingUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="btn btn-primary btn-sm carrier-direct-link"
-                            >
-                              Track on Carrier Site ↗
-                            </a>
-                          )}
+                          <div className="awb-track-container">
+                            <div className="awb-info-group">
+                              <span className="awb-label">WAYBILL (AWB) NUMBER</span>
+                              <div className="awb-code-row">
+                                <span className="awb-code">{realAwb}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyAwb(realAwb)}
+                                  className="copy-awb-btn"
+                                  title="Copy AWB Number"
+                                >
+                                  {copiedAwb ? '✓ Copied' : 'Copy'}
+                                </button>
+                              </div>
+                            </div>
+
+                            {trackingUrl && (
+                              <a
+                                href={trackingUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn btn-primary btn-sm carrier-direct-link"
+                              >
+                                Track on Carrier Site ↗
+                              </a>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    ) : (
-                      <div className="courier-pending-state">
-                        <span className="pending-badge">⏳ DISPATCH IN PREPARATION</span>
-                        <p>
-                          Your artifact is undergoing fabrication and quality inspection. A waybill tracking number and direct courier link will appear here as soon as the piece is packaged for air dispatch.
-                        </p>
-                        <div className="courier-est-row">
-                          <span>Standard Courier: <strong>Velocity Air Express</strong></span>
-                          <span>Expected Delivery: <strong>{estDateString}</strong></span>
+                      ) : (
+                        <div className="courier-pending-state">
+                          <span className="pending-badge">⏳ DISPATCH IN PREPARATION</span>
+                          <p>
+                            Your artifact is undergoing precision fabrication and quality inspection. A waybill tracking number and direct courier link will appear here as soon as the piece is packaged for air dispatch.
+                          </p>
+                          <div className="courier-est-row">
+                            <span>Standard Courier: <strong>Velocity Air Express</strong></span>
+                            <span>Expected Delivery: <strong>{estDateString}</strong></span>
+                          </div>
                         </div>
-                      </div>
-                    )}
-                  </div>
+                      )}
+                    </div>
+                  </>
                 );
               })()}
 

@@ -125,8 +125,8 @@ export default function AccountDashboard() {
                     <span className={`payment-pill ${paymentInfo.badgeClass}`}>
                       {paymentInfo.label}
                     </span>
-                    <span className="order-status-pill status-ready">
-                      {ord.status || 'Confirmed'}
+                    <span className={`order-status-pill ${paymentInfo.canRetryPayment ? 'status-pending' : 'status-ready'}`}>
+                      {paymentInfo.canRetryPayment ? (ord.payment_status === 'failed' ? 'Payment Failed' : 'Pending Payment') : (ord.status || 'Confirmed')}
                     </span>
                   </div>
                   <div className="order-price-info">
@@ -134,9 +134,9 @@ export default function AccountDashboard() {
                   </div>
                   <a
                     href={`/account/orders?track=${ord.id}`}
-                    className="btn btn-outline btn-sm track-order-btn"
+                    className={`btn btn-sm ${paymentInfo.canRetryPayment ? 'btn-warning' : 'btn-outline track-order-btn'}`}
                   >
-                    Track Order →
+                    {paymentInfo.canRetryPayment ? 'Complete Payment →' : 'Track Order →'}
                   </a>
                 </div>
               );

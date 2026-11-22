@@ -162,7 +162,7 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
       productId: selectedVariant.backendVariantId,
       name: `Lady Justice Statue (${formatDisplaySize(selectedVariant.sizeLabel)})`,
       slug: 'lady-justice',
-      sku: selectedVariant.sku || (selectedVariant.id === 'cf-lj-6in' ? 'MRSH-CF-LJ-6IN' : selectedVariant.id === 'cf-lj-1ft' ? 'MRSH-CF-LJ-1FT' : 'MRSH-CF-LJ-2FT'),
+      sku: selectedVariant.sku || (selectedVariant.id === 'cf-lj-6in' ? 'MRSH-CF-LJ-6IN' : selectedVariant.id === 'cf-lj-1.5ft' ? 'MRSH-CF-LJ-1.5FT' : selectedVariant.id === 'cf-lj-1ft' ? 'MRSH-CF-LJ-1FT' : 'MRSH-CF-LJ-2FT'),
       price: unitPrice,
       quantity,
       imageUrl: variantImageUrl,
@@ -176,7 +176,7 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
         variant_key: selectedVariant.id,
         variant_numeric_id: selectedVariant.backendVariantId,
         size_label: formatDisplaySize(selectedVariant.sizeLabel),
-        size_inches: selectedVariant.sizeInches || (selectedVariant.id === 'cf-lj-6in' ? 6 : selectedVariant.id === 'cf-lj-1ft' ? 12 : 24),
+        size_inches: selectedVariant.sizeInches || (selectedVariant.id === 'cf-lj-6in' ? 6 : selectedVariant.id === 'cf-lj-1.5ft' ? 18 : selectedVariant.id === 'cf-lj-1ft' ? 12 : 24),
         height_mm: selectedVariant.heightMm,
         custom_mode_enabled: isCustom,
         custom_name: isCustom ? customName.trim() : null,
@@ -241,14 +241,14 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
         <div className="section-label-row">
           <label className="section-title">Select Edition</label>
           <span className="selected-size-label">
-            {formatDisplaySize(selectedVariant.sizeLabel)} • {selectedVariant.heightMm}mm • {selectedVariant.weightLabel || (selectedVariant.id === 'cf-lj-6in' ? '400 grams' : selectedVariant.id === 'cf-lj-1ft' ? '1 kg' : '2 kg')}
+            {formatDisplaySize(selectedVariant.sizeLabel)} • {selectedVariant.heightMm}mm • {selectedVariant.weightLabel || (selectedVariant.id === 'cf-lj-6in' ? '400 grams' : selectedVariant.id === 'cf-lj-1.5ft' ? '1.5 kg' : selectedVariant.id === 'cf-lj-1ft' ? '1 kg' : '2 kg')}
           </span>
         </div>
 
         <div className="lady-variant-chips-grid" role="radiogroup" aria-label="Statue Size Selection">
           {variants.map((variant) => {
             const isSelected = selectedVariant.id === variant.id;
-            const weightText = variant.weightLabel || (variant.id === 'cf-lj-6in' ? '400 grams' : variant.id === 'cf-lj-1ft' ? '1 kg' : '2 kg');
+            const weightText = variant.weightLabel || (variant.id === 'cf-lj-6in' ? '400 grams' : variant.id === 'cf-lj-1.5ft' ? '1.5 kg' : variant.id === 'cf-lj-1ft' ? '1 kg' : '2 kg');
             return (
               <button
                 key={variant.id}
@@ -283,7 +283,7 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
           </div>
           <div className="spec-summary-item">
             <span className="spec-summary-label">Weight</span>
-            <strong className="spec-summary-val">{selectedVariant.weightLabel || (selectedVariant.id === 'cf-lj-6in' ? '400 grams' : selectedVariant.id === 'cf-lj-1ft' ? '1 kg' : '2 kg')}</strong>
+            <strong className="spec-summary-val">{selectedVariant.weightLabel || (selectedVariant.id === 'cf-lj-6in' ? '400 grams' : selectedVariant.id === 'cf-lj-1.5ft' ? '1.5 kg' : selectedVariant.id === 'cf-lj-1ft' ? '1 kg' : '2 kg')}</strong>
           </div>
           <div className="spec-summary-item">
             <span className="spec-summary-label">Craft Material</span>
@@ -302,7 +302,7 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
             <div className="toggle-heading-row">
               <strong className="toggle-title">Personalized Nameplate</strong>
               {!selectedVariant.customModeAllowed && (
-                <span className="toggle-disabled-tag">1ft & 2ft Editions Only</span>
+                <span className="toggle-disabled-tag">1ft, 1.5ft & 2ft Editions Only</span>
               )}
             </div>
             <p className="toggle-desc">

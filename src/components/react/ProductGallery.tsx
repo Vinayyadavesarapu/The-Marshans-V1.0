@@ -60,6 +60,9 @@ export default function ProductGallery({
     if (normalized.includes('6') || normalized.includes('6in')) {
       return variantImages['6 inches'] || images;
     }
+    if (normalized.includes('1.5') || normalized.includes('1.5ft')) {
+      return variantImages['1.5 feet'] || variantImages['1 foot'] || images;
+    }
     if (normalized.includes('2') || normalized.includes('2ft')) {
       return variantImages['2 feet'] || variantImages['1 foot'] || images;
     }

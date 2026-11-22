@@ -16,6 +16,7 @@ import {
 import { generateHtaccessContent } from '../src/lib/server/htaccessGenerator.ts';
 import {
   LADY_JUSTICE_VARIANTS,
+  ALL_LADY_JUSTICE_VARIANTS,
   validateCustomForgeCustomization,
   getCustomForgeBackendStatus
 } from '../src/lib/api/customForge.ts';
@@ -126,15 +127,17 @@ test('5. DIRECT URL PROTECTION: Route guards protect retail catalog while homepa
 test('6. LADY JUSTICE VARIANTS & PRICING: Exact 3 sizes with GST inclusive pricing', () => {
   assert.equal(LADY_JUSTICE_VARIANTS.length, 3, 'Exactly 3 size editions');
 
-  const v6in = LADY_JUSTICE_VARIANTS.find((v) => v.sizeLabel === '6 inches');
-  assert.ok(v6in, '6 inches variant exists');
-  assert.equal(v6in.price, 1999, '6 inches price is ₹1,999');
-  assert.equal(v6in.customModeAllowed, false, '6 inches Custom Mode is unavailable');
-
   const v1ft = LADY_JUSTICE_VARIANTS.find((v) => v.sizeLabel === '1 foot');
   assert.ok(v1ft, '1 foot variant exists');
   assert.equal(v1ft.price, 3699, '1 foot price is ₹3,699');
   assert.equal(v1ft.customModeAllowed, true, '1 foot Custom Mode is allowed');
+
+  const v15ft = LADY_JUSTICE_VARIANTS.find((v) => v.sizeLabel === '1.5 feet');
+  assert.ok(v15ft, '1.5 feet variant exists');
+  assert.equal(v15ft.sku, 'MRSH-CF-LJ-1.5FT', '1.5 feet SKU is MRSH-CF-LJ-1.5FT');
+  assert.equal(v15ft.heightMm, 457, '1.5 feet height is 457mm');
+  assert.equal(v15ft.price, 4999, '1.5 feet price is ₹4,999');
+  assert.equal(v15ft.customModeAllowed, true, '1.5 feet Custom Mode is allowed');
 
   const v2ft = LADY_JUSTICE_VARIANTS.find((v) => v.sizeLabel === '2 feet');
   assert.ok(v2ft, '2 feet variant exists');
@@ -145,7 +148,7 @@ test('6. LADY JUSTICE VARIANTS & PRICING: Exact 3 sizes with GST inclusive prici
 
 test('7. CUSTOM MODE VALIDATION RULES: 35/50 char limits, NIL accepted, Plastic/MDF required', () => {
   const v1ft = LADY_JUSTICE_VARIANTS.find((v) => v.sizeLabel === '1 foot');
-  const v6in = LADY_JUSTICE_VARIANTS.find((v) => v.sizeLabel === '6 inches');
+  const v6in = ALL_LADY_JUSTICE_VARIANTS.find((v) => v.sizeLabel === '6 inches');
 
   // When Custom Mode is disabled, no fields are required
   const resDisabled = validateCustomForgeCustomization(v1ft, false, {});

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadModule, installBrowser, installFetch } from './helpers/load.mjs';
 
-test('Variant ID Regression 1: LADY_JUSTICE_VARIANTS defines exact slugs cf-lj-6in, cf-lj-1ft, cf-lj-2ft and backend IDs', async () => {
+test('Variant ID Regression 1: LADY_JUSTICE_VARIANTS defines exact slugs cf-lj-1ft, cf-lj-1.5ft, cf-lj-2ft and backend IDs', async () => {
   const {
     LADY_JUSTICE_VARIANTS,
     resolveVariantNumericId,
@@ -12,16 +12,6 @@ test('Variant ID Regression 1: LADY_JUSTICE_VARIANTS defines exact slugs cf-lj-6
   } = await loadModule('src/lib/api/customForge.ts');
 
   assert.equal(LADY_JUSTICE_VARIANTS.length, 3);
-
-  // 6 inches
-  const v6 = LADY_JUSTICE_VARIANTS.find(v => v.id === 'cf-lj-6in');
-  assert.ok(v6);
-  assert.equal(v6.backendVariantId, 1);
-  assert.equal(v6.sizeLabel, '6 inches');
-  assert.equal(v6.price, 1999);
-  assert.equal(v6.customModeAllowed, false);
-  assert.equal(resolveVariantNumericId('cf-lj-6in'), 1);
-  assert.equal(resolveVariantKey(1), 'cf-lj-6in');
 
   // 1 foot
   const v12 = LADY_JUSTICE_VARIANTS.find(v => v.id === 'cf-lj-1ft');
@@ -33,6 +23,18 @@ test('Variant ID Regression 1: LADY_JUSTICE_VARIANTS defines exact slugs cf-lj-6
   assert.equal(resolveVariantNumericId('cf-lj-1ft'), 2);
   assert.equal(resolveVariantKey(2), 'cf-lj-1ft');
 
+  // 1.5 feet
+  const v15 = LADY_JUSTICE_VARIANTS.find(v => v.id === 'cf-lj-1.5ft');
+  assert.ok(v15);
+  assert.equal(v15.backendVariantId, 4);
+  assert.equal(v15.sizeLabel, '1.5 feet');
+  assert.equal(v15.sku, 'MRSH-CF-LJ-1.5FT');
+  assert.equal(v15.heightMm, 457);
+  assert.equal(v15.price, 4999);
+  assert.equal(v15.customModeAllowed, true);
+  assert.equal(resolveVariantNumericId('cf-lj-1.5ft'), 4);
+  assert.equal(resolveVariantKey(4), 'cf-lj-1.5ft');
+
   // 2 feet
   const v24 = LADY_JUSTICE_VARIANTS.find(v => v.id === 'cf-lj-2ft');
   assert.ok(v24);
@@ -42,6 +44,10 @@ test('Variant ID Regression 1: LADY_JUSTICE_VARIANTS defines exact slugs cf-lj-6
   assert.equal(v24.customModeAllowed, true);
   assert.equal(resolveVariantNumericId('cf-lj-2ft'), 3);
   assert.equal(resolveVariantKey(3), 'cf-lj-2ft');
+
+  // Historical 6 inches preservation
+  assert.equal(resolveVariantNumericId('cf-lj-6in'), 1);
+  assert.equal(resolveVariantKey(1), 'cf-lj-6in');
 });
 
 test('Variant ID Regression 2: Cart preserves slug and numeric variant IDs through add, persist, and reload', async () => {
@@ -54,8 +60,8 @@ test('Variant ID Regression 2: Cart preserves slug and numeric variant IDs throu
 
   // Test all 3 variants added independently
   const variantsToTest = [
-    { slug: 'cf-lj-6in', numId: 1, label: '6 inches', price: 1999, custom: false },
     { slug: 'cf-lj-1ft', numId: 2, label: '1 foot', price: 3699, custom: true, name: 'Adv. A. Sharma' },
+    { slug: 'cf-lj-1.5ft', numId: 4, label: '1.5 feet', price: 4999, custom: true, name: 'Adv. P. Mehta' },
     { slug: 'cf-lj-2ft', numId: 3, label: '2 feet', price: 5999, custom: true, name: 'Justice K. Rao' }
   ];
 

@@ -123,26 +123,28 @@ test('4. Cart persistence and customization preservation through authentication 
 });
 
 test('5. Custom Forge order payload contract and Store 2 isolation', async () => {
-  const { LADY_JUSTICE_VARIANTS, validateCustomForgeCustomization } = await loadModule('src/lib/api/customForge.ts');
+  const { LADY_JUSTICE_VARIANTS, ALL_LADY_JUSTICE_VARIANTS, validateCustomForgeCustomization } = await loadModule('src/lib/api/customForge.ts');
 
-  // Variant 1 (6 inch): Custom Mode prohibited
-  const val6 = validateCustomForgeCustomization(LADY_JUSTICE_VARIANTS[0], true, {
+  // Historical 6 inch variant: Custom Mode prohibited
+  const v6 = ALL_LADY_JUSTICE_VARIANTS.find(v => v.id === 'cf-lj-6in');
+  const val6 = validateCustomForgeCustomization(v6, true, {
     name: 'Test Name',
     designation: 'Test',
     material: 'Plastic'
   });
   assert.equal(val6.valid, false);
 
-  // Variant 2 (1 foot): Valid customization passes
-  const val12 = validateCustomForgeCustomization(LADY_JUSTICE_VARIANTS[1], true, {
+  // Variant 1 foot: Valid customization passes
+  const v1ft = LADY_JUSTICE_VARIANTS.find(v => v.id === 'cf-lj-1ft');
+  const val12 = validateCustomForgeCustomization(v1ft, true, {
     name: 'Adv. Sharma',
     designation: 'Senior Counsel',
     material: 'Plastic'
   });
   assert.equal(val12.valid, true);
 
-  // Variant 2: Missing required name fails
-  const valFail = validateCustomForgeCustomization(LADY_JUSTICE_VARIANTS[1], true, {
+  // Variant 1 foot: Missing required name fails
+  const valFail = validateCustomForgeCustomization(v1ft, true, {
     name: '',
     designation: 'Senior Counsel',
     material: 'Plastic'

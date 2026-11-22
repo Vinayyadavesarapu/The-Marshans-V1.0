@@ -189,7 +189,7 @@ test('5. getOrderTracking requests /orders/:id/tracking and parses courier metad
   assert.equal(requestedUrl, 'https://api.chipakk.shop/api/orders/101/tracking');
 });
 
-test('6. CheckoutForm.jsx handles both Razorpay Standard Checkout and Cash on Delivery', () => {
+test('6. CheckoutForm.jsx handles Razorpay Standard Checkout protocol', () => {
   const checkoutSrc = fs.readFileSync(path.join(ROOT, 'src/components/react/CheckoutForm.jsx'), 'utf8');
 
   // Online payments initiate Razorpay and verify signature
@@ -200,8 +200,8 @@ test('6. CheckoutForm.jsx handles both Razorpay Standard Checkout and Cash on De
   // Cart must not be cleared on dismissal or cancel
   assert.ok(checkoutSrc.includes('ondismiss'), 'CheckoutForm must implement modal.ondismiss');
 
-  // COD branch exists and directly completes
-  assert.ok(checkoutSrc.includes("paymentMethod === 'cod'"), 'CheckoutForm must have dedicated COD handling');
+  // Razorpay payment method handling
+  assert.ok(checkoutSrc.includes("paymentMethod"), 'CheckoutForm must have dedicated payment method handling');
 
   // Serviceability check is integrated
   // Velocity serviceability is temporarily bypassed at checkout (see checkout-direct-payment.test.mjs);

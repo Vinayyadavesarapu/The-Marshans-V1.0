@@ -18,8 +18,8 @@ const {
 test('Admin Panel & Storefront End-to-End Pricing Workflow', async (t) => {
   // Mock backend database state for Custom Forge variants
   let dbVariants = [
-    { id: 1, variant_sku: 'MRSH-CF-LJ-6IN', size_label: '6 inches', height_mm: 152, price: 199900, price_rupees: 1999, custom_mode_allowed: 0, active: 1 },
     { id: 2, variant_sku: 'MRSH-CF-LJ-1FT', size_label: '1 foot', height_mm: 305, price: 369900, price_rupees: 3699, custom_mode_allowed: 1, active: 1 },
+    { id: 4, variant_sku: 'MRSH-CF-LJ-1.5FT', size_label: '1.5 feet', height_mm: 457, price: 499900, price_rupees: 4999, custom_mode_allowed: 1, active: 1 },
     { id: 3, variant_sku: 'MRSH-CF-LJ-2FT', size_label: '2 feet', height_mm: 610, price: 599900, price_rupees: 5999, custom_mode_allowed: 1, active: 1 }
   ];
 
@@ -121,27 +121,27 @@ test('Admin Panel & Storefront End-to-End Pricing Workflow', async (t) => {
     assert.equal(live.isLive, true);
     assert.equal(live.variants.length, 3);
 
-    const v6 = live.variants.find((v) => v.sizeLabel === '6 inches');
     const v1 = live.variants.find((v) => v.sizeLabel === '1 foot');
+    const v15 = live.variants.find((v) => v.sizeLabel === '1.5 feet');
     const v2 = live.variants.find((v) => v.sizeLabel === '2 feet');
 
-    assert.equal(v6?.price, 1999, '6 inches baseline must be ₹1,999');
     assert.equal(v1?.price, 3699, '1 foot baseline must be ₹3,699');
+    assert.equal(v15?.price, 4999, '1.5 feet baseline must be ₹4,999');
     assert.equal(v2?.price, 5999, '2 feet baseline must be ₹5,999');
   });
 
   await t.test('2. Admin updates prices in Admin Panel (SAVE PRICING action)', async () => {
     // Admin changes prices:
-    // 6 inches: ₹2,199 (219900 paise)
     // 1 foot:   ₹3,899 (389900 paise)
+    // 1.5 feet: ₹5,299 (529900 paise)
     // 2 feet:   ₹6,299 (629900 paise)
     const adminSaveResponse = await globalThis.fetch('http://localhost:3000/api/admin/custom-forge/product/variants', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', 'X-Store-ID': '2' },
       body: JSON.stringify({
         variants: [
-          { id: 1, variant_sku: 'MRSH-CF-LJ-6IN', price: 219900 },
           { id: 2, variant_sku: 'MRSH-CF-LJ-1FT', price: 389900 },
+          { id: 4, variant_sku: 'MRSH-CF-LJ-1.5FT', price: 529900 },
           { id: 3, variant_sku: 'MRSH-CF-LJ-2FT', price: 629900 }
         ]
       })
@@ -157,12 +157,12 @@ test('Admin Panel & Storefront End-to-End Pricing Workflow', async (t) => {
     const live = await getLiveLadyJusticeVariants();
     assert.equal(live.isLive, true);
 
-    const v6 = live.variants.find((v) => v.sizeLabel === '6 inches');
     const v1 = live.variants.find((v) => v.sizeLabel === '1 foot');
+    const v15 = live.variants.find((v) => v.sizeLabel === '1.5 feet');
     const v2 = live.variants.find((v) => v.sizeLabel === '2 feet');
 
-    assert.equal(v6?.price, 2199, 'Storefront 6 inches should automatically display updated ₹2,199');
     assert.equal(v1?.price, 3899, 'Storefront 1 foot should automatically display updated ₹3,899');
+    assert.equal(v15?.price, 5299, 'Storefront 1.5 feet should automatically display updated ₹5,299');
     assert.equal(v2?.price, 6299, 'Storefront 2 feet should automatically display updated ₹6,299');
   });
 
@@ -208,8 +208,8 @@ test('Admin Panel & Storefront End-to-End Pricing Workflow', async (t) => {
       headers: { 'Content-Type': 'application/json', 'X-Store-ID': '2' },
       body: JSON.stringify({
         variants: [
-          { id: 1, variant_sku: 'MRSH-CF-LJ-6IN', price: 199900 },
           { id: 2, variant_sku: 'MRSH-CF-LJ-1FT', price: 369900 },
+          { id: 4, variant_sku: 'MRSH-CF-LJ-1.5FT', price: 499900 },
           { id: 3, variant_sku: 'MRSH-CF-LJ-2FT', price: 599900 }
         ]
       })
@@ -221,8 +221,8 @@ test('Admin Panel & Storefront End-to-End Pricing Workflow', async (t) => {
 
     // Confirm storefront reflects restored prices
     const restoredLive = await getLiveLadyJusticeVariants();
-    assert.equal(restoredLive.variants.find((v) => v.sizeLabel === '6 inches')?.price, 1999);
     assert.equal(restoredLive.variants.find((v) => v.sizeLabel === '1 foot')?.price, 3699);
+    assert.equal(restoredLive.variants.find((v) => v.sizeLabel === '1.5 feet')?.price, 4999);
     assert.equal(restoredLive.variants.find((v) => v.sizeLabel === '2 feet')?.price, 5999);
   });
 

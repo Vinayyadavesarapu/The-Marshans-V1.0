@@ -14,7 +14,7 @@ const backendOrder = (over = {}) => ({
   id: 101, order_number: 'MAR-101', customer_id: 1, store_id: 2,
   customer_name: 'A B', customer_email: 'a@x.com', customer_phone: '9876543210',
   shipping_address: { name: 'A B', phone: '9876543210', email: 'a@x.com', address: '12 Street Road, Flat 4', city: 'Pune', state: 'Maharashtra', pincode: '411001', country: 'India' },
-  payment_method: 'UPI', payment_status: 'pending', fulfillment_status: 'READY_TO_SHIP',
+  payment_method: 'UPI', payment_status: 'paid', fulfillment_status: 'READY_TO_SHIP',
   subtotal: 259800, discount_total: 0, shipping_charge: 0, total_price: 259800,
   subtotal_rupees: 2598, discount_total_rupees: 0, shipping_charge_rupees: 0, total_price_rupees: 2598,
   courier: null, tracking_no: null, created_at: '2026-09-01T10:00:00.000Z',
