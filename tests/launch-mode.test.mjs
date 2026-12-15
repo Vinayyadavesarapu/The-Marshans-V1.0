@@ -39,6 +39,8 @@ test('1. LAUNCH MODE CONFIGURATION: Single Source of Truth & Toggleability', () 
   assert.equal(isRouteAllowed('/checkout', 'CUSTOM_FORGE_ONLY'), true);
   assert.equal(isRouteAllowed('/account', 'CUSTOM_FORGE_ONLY'), true);
   assert.equal(isRouteAllowed('/terms-and-conditions', 'CUSTOM_FORGE_ONLY'), true);
+  assert.equal(isRouteAllowed('/privacy-policy', 'CUSTOM_FORGE_ONLY'), true);
+  assert.equal(isRouteAllowed('/privacy-policy/', 'CUSTOM_FORGE_ONLY'), true);
   assert.equal(isRouteAllowed('/categories/lumo', 'CUSTOM_FORGE_ONLY'), false);
   assert.equal(isRouteAllowed('/product/cute-lamp', 'CUSTOM_FORGE_ONLY'), false);
 

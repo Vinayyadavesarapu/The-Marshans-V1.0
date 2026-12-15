@@ -82,6 +82,7 @@ export const ALLOWED_LAUNCH_ROUTES = [
   '/order-confirmation',
   '/terms-and-conditions',
   '/refund-policy',
+  '/privacy-policy',
   '/404',
 ];
 
