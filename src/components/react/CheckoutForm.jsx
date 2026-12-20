@@ -807,7 +807,7 @@ export default function CheckoutForm() {
             disabled={loading}
             className="btn btn-primary place-order-submit-btn"
           >
-            {loading ? 'Connecting Gateway...' : `Pay Securely with Razorpay (₹${finalPayableTotal.toLocaleString('en-IN')})`}
+            {loading ? 'Connecting Gateway...' : `Pay Now (₹${finalPayableTotal.toLocaleString('en-IN')})`}
           </button>
         </form>
       </div>
