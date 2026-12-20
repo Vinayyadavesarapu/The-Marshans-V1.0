@@ -599,7 +599,7 @@ export default function CheckoutForm() {
       <div className="checkout-form-column">
         {error && <div className="checkout-error-banner">{error}</div>}
 
-        <form onSubmit={handleSubmit} className="checkout-core-form">
+        <form id="checkout-order-form" onSubmit={handleSubmit} className="checkout-core-form">
           {/* Step 1: Collector Contact */}
           <div className="checkout-section-card">
             <div className="card-sec-header">
@@ -794,10 +794,10 @@ export default function CheckoutForm() {
             <div className="payment-options-grid single-payment-option">
               <div className="payment-option selected active-razorpay-option">
                 <div className="payment-opt-info">
-                  <strong>Pay Securely with Razorpay</strong>
-                  <p><strong>Instant UPI</strong> (Google Pay, PhonePe, Paytm, BHIM), Credit / Debit Cards, NetBanking</p>
+                  <strong>Pay Online with Razorpay</strong>
+                  <p>Instant UPI (Google Pay, PhonePe, Paytm, BHIM), Credit / Debit Cards, Wallets &amp; NetBanking inside Razorpay Checkout</p>
                 </div>
-                <span className="pay-badge">Instant &amp; Secure</span>
+                <span className="pay-badge">Online Only</span>
               </div>
             </div>
           </div>
@@ -962,12 +962,32 @@ export default function CheckoutForm() {
         </div>
       </div>
 
+      {/* Mobile Floating Thumb-Zone Razorpay CTA */}
+      <div className="checkout-mobile-sticky-bar" aria-label="Quick pay action">
+        <div className="sticky-total-meta">
+          <span className="sticky-total-label">Final Payable</span>
+          <span className="sticky-total-val">₹{finalPayableTotal.toLocaleString('en-IN')}</span>
+        </div>
+        <button
+          type="submit"
+          form="checkout-order-form"
+          disabled={loading}
+          className="btn btn-primary"
+        >
+          {loading ? 'Connecting...' : 'Pay Now →'}
+        </button>
+      </div>
+
       <style dangerouslySetInnerHTML={{ __html: `
         .checkout-layout {
           display: grid;
           grid-template-columns: 1.5fr 1fr;
           gap: 48px;
           align-items: start;
+        }
+
+        .checkout-mobile-sticky-bar {
+          display: none;
         }
 
         .checkout-empty-wrap {
