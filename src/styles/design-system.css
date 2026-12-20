@@ -1,0 +1,961 @@
+/* ==========================================================================
+   THE MARSHANS — Creative Canvas Design System
+   Direction: Contemporary Art Gallery + Experimental Design Studio
+              Balanced equal light/dark presence with Gallery clarity
+   Architecture:
+     1. Foundation Palette:  Gallery Ivory (#F4F0E8), Ink Black (#171820),
+                             Concrete (#D8D1C6), Soft White (#FFFFFF)
+     2. Expressive Accents:  Electric Indigo (#5946D2), Lavender (#B9A8F5),
+                             Acid Lime (#C8E66B — highlights w/ #171820 text)
+     3. Selective Glass:     Navbars, modals, overlays, featured showcase frames
+     4. Selective Tactile:   Crisp rounded controls with subtle depth & focus rings
+     5. Restrained Aurora:   Subtle Indigo & Lavender ambient radial illumination
+     6. Logo Protection:     Logo reds/charcoal stay isolated inside protected artwork
+   ========================================================================== */
+
+:root {
+  /* ------------------------------------------------------------------------
+     1. CREATIVE CANVAS PALETTE TOKENS (SINGLE SOURCE OF TRUTH)
+     ------------------------------------------------------------------------ */
+  --cc-ivory: #F4F0E8;
+  --cc-ink: #171820;
+  --cc-ink-elevated: #20222E;
+  --cc-concrete: #D8D1C6;
+  --cc-white: #FFFFFF;
+
+  --cc-indigo: #5946D2;
+  --cc-indigo-hover: #4835BF;
+  --cc-indigo-deep: #3C2BA6;
+  --cc-lavender: #B9A8F5;
+  --cc-lime: #C8E66B;
+
+  --cc-text: #171820;
+  --cc-text-muted: #545666;
+  --cc-text-soft: #6E7082;
+  --cc-text-on-dark: #F4F0E8;
+  --cc-text-muted-on-dark: rgba(244, 240, 232, 0.78);
+
+  /* Semantic aliases mapped cleanly from Stage 1 variable names */
+  --mh-ground-cream: #F4F0E8;
+  --mh-ground-warm: #F4F0E8;
+  --mh-ground-ivory: #F4F0E8;
+  --mh-surface-white: #FFFFFF;
+  --mh-concrete: #D8D1C6;
+
+  --mh-ink-strong: #171820;
+  --mh-ink-deep: #171820;
+  --mh-ink-body: #171820;
+  --mh-ink-muted: #545666;
+  --mh-ink-soft: #6E7082;
+
+  --mh-accent-primary: #5946D2;
+  --mh-accent-primary-hover: #4835BF;
+  --mh-accent-soft: #B9A8F5;
+  --mh-accent-highlight: #C8E66B;
+
+  /* Dark editorial & ink surfaces */
+  --mh-forest-deep: #171820;
+  --mh-forest-mid: #20222E;
+  --mh-forest-hover: #282B3B;
+  --mh-forest-emerald: #5946D2;
+
+  /* Semantic status & collection-specific accents (strictly preserved) */
+  --mh-rose: #DC2626;
+  --mh-rose-hover: #B91C1C;
+  --mh-lumo: #0284c7;
+  --mh-darshanam: #b45309;
+  --mh-fandom: #9333ea;
+  --mh-minitales: #be123c;
+  --mh-utility: #15803d;
+  --mh-custom: #5946D2;
+
+  /* ------------------------------------------------------------------------
+     2. SELECTIVE GLASSMORPHISM TOKENS (NAV, MODALS, FEATURE OVERLAYS)
+     ------------------------------------------------------------------------ */
+  --glass-blur-sm: blur(10px);
+  --glass-blur-md: blur(16px);
+  --glass-blur-lg: blur(22px);
+
+  --glass-surface: rgba(255, 255, 255, 0.72);
+  --glass-surface-card: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.9) 0%,
+    rgba(244, 240, 232, 0.78) 100%
+  );
+  --glass-surface-elevated: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(244, 240, 232, 0.84) 100%
+  );
+  --glass-surface-strong: rgba(255, 255, 255, 0.88);
+  --glass-surface-dark: linear-gradient(
+    155deg,
+    rgba(23, 24, 32, 0.95) 0%,
+    rgba(32, 34, 46, 0.9) 100%
+  );
+  --glass-surface-forest: var(--glass-surface-dark);
+
+  --glass-rim: 1px solid rgba(216, 209, 198, 0.72);
+  --glass-rim-subtle: 1px solid rgba(23, 24, 32, 0.09);
+  --glass-rim-dark: 1px solid rgba(185, 168, 245, 0.22);
+  --glass-specular:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(23, 24, 32, 0.04);
+
+  --glass-shadow:
+    0 20px 44px -14px rgba(23, 24, 32, 0.16),
+    0 4px 14px -2px rgba(23, 24, 32, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --glass-shadow-card:
+    0 12px 30px -12px rgba(23, 24, 32, 0.1),
+    0 2px 8px -2px rgba(23, 24, 32, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --glass-shadow-hover:
+    0 22px 46px -14px rgba(23, 24, 32, 0.18),
+    0 8px 20px -4px rgba(89, 70, 210, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  --glass-shadow-dark:
+    0 24px 48px -14px rgba(23, 24, 32, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+
+  /* Fallbacks when backdrop-filter is unsupported */
+  --glass-fallback-card: #FFFFFF;
+  --glass-fallback-elevated: #F4F0E8;
+  --glass-fallback-dark: #171820;
+
+  /* ------------------------------------------------------------------------
+     3. SELECTIVE TACTILE / MINIMAL NEUMORPHIC CONTROL TOKENS
+     ------------------------------------------------------------------------ */
+  --neo-border: rgba(216, 209, 198, 0.92);
+  --neo-border-subtle: rgba(23, 24, 32, 0.12);
+  --neo-shadow-sm:
+    0 3px 10px -2px rgba(23, 24, 32, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --neo-shadow-md:
+    0 8px 20px -6px rgba(23, 24, 32, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --neo-pressed:
+    inset 1px 2px 5px rgba(23, 24, 32, 0.15),
+    inset -1px -1px 3px rgba(255, 255, 255, 0.72);
+  --neo-inset:
+    inset 1px 2px 5px rgba(23, 24, 32, 0.07),
+    inset -1px -1px 4px rgba(255, 255, 255, 0.85);
+
+  /* Primary Indigo & Light Concrete Tactile Button Treatments */
+  --cc-btn-primary-bg: linear-gradient(180deg, #6452DC 0%, #5946D2 100%);
+  --cc-btn-primary-hover: linear-gradient(180deg, #5946D2 0%, #4835BF 100%);
+  --cc-btn-primary-shadow:
+    0 10px 24px -8px rgba(89, 70, 210, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -2px 4px rgba(23, 24, 32, 0.18);
+
+  --cc-btn-ink-bg: linear-gradient(180deg, #20222E 0%, #171820 100%);
+  --cc-btn-ink-hover: linear-gradient(180deg, #2A2D3D 0%, #20222E 100%);
+
+  /* Keep legacy internal gradient hook pointed cleanly to Electric Indigo primary CTA */
+  --skeu-dark-bg: var(--cc-btn-primary-bg);
+  --skeu-dark-hover: var(--cc-btn-primary-hover);
+  --skeu-dark-shadow: var(--cc-btn-primary-shadow);
+  --skeu-light-bg: linear-gradient(180deg, #FFFFFF 0%, #F4F0E8 100%);
+
+  /* ------------------------------------------------------------------------
+     4. RESTRAINED INDIGO / LAVENDER AURORA AMBIENT LIGHTING
+     ------------------------------------------------------------------------ */
+  --aurora-orb-indigo: rgba(89, 70, 210, 0.085);
+  --aurora-orb-lavender: rgba(185, 168, 245, 0.16);
+  --aurora-orb-concrete: rgba(216, 209, 198, 0.24);
+  --aurora-wash-ivory: rgba(244, 240, 232, 0.92);
+
+  --target-size: 24px;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
+}
+
+html {
+  background-color: var(--page-bg, var(--cc-ivory));
+  scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+body.site-body {
+  position: relative;
+  background-color: var(--page-bg, var(--cc-ivory));
+  color: var(--cc-text);
+  overflow-wrap: break-word;
+}
+
+/* ==========================================================================
+   RESTRAINED INDIGO / LAVENDER AURORA BACKGROUND CANVAS
+   ========================================================================== */
+body.site-body::before {
+  content: '';
+  position: fixed;
+  inset: -12%;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(46% 38% at 14% 16%, var(--aurora-orb-indigo), transparent 72%),
+    radial-gradient(44% 38% at 86% 18%, var(--aurora-orb-lavender), transparent 74%),
+    radial-gradient(44% 38% at 78% 84%, var(--aurora-orb-indigo), transparent 74%),
+    radial-gradient(38% 34% at 20% 82%, var(--aurora-orb-lavender), transparent 74%),
+    linear-gradient(180deg, var(--aurora-wash-ivory) 0%, rgba(244, 240, 232, 0.96) 50%, rgba(216, 209, 198, 0.35) 100%);
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+  animation: mh-aurora-drift 28s ease-in-out infinite alternate;
+}
+
+/* Ensure primary page layers sit cleanly above the ambient Aurora canvas */
+.site-main,
+footer.site-footer {
+  position: relative;
+  z-index: 1;
+}
+
+/* Lift main stacking context above fixed mobile dock whenever a drawer or lightbox opens inside .site-main */
+.site-main:has(
+  .mobile-filter-drawer.open,
+  .login-modal-backdrop,
+  .fullscreen-backdrop,
+  .fullscreen-lightbox-backdrop,
+  .order-modal-backdrop,
+  .tracking-modal-backdrop
+) {
+  z-index: 1200;
+}
+
+@keyframes mh-aurora-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-1.2%, 1%, 0) scale(1.02);
+  }
+  100% {
+    transform: translate3d(1.2%, -0.8%, 0) scale(1.01);
+  }
+}
+
+:where(a, code) {
+  overflow-wrap: anywhere;
+}
+
+img, video {
+  max-inline-size: 100%;
+}
+
+/* ==========================================================================
+   PAGE SHELL & TRANSPARENT AURORA-READY WRAPPERS
+   ========================================================================== */
+.shop-page-wrapper,
+.cart-page-wrapper,
+.checkout-page-root,
+.legal-page-wrapper,
+.account-page-wrapper,
+.account-dashboard-root,
+.auth-page-wrapper,
+.order-confirmation-wrapper,
+.not-found-wrapper,
+.collection-page,
+.custom-forge-page,
+.cf-studio-section,
+.cf-landing-section {
+  background: transparent !important;
+}
+
+.legal-header,
+.collection-hero {
+  background: var(--glass-surface-elevated) !important;
+  backdrop-filter: var(--glass-blur-sm);
+  -webkit-backdrop-filter: var(--glass-blur-sm);
+  border-bottom: var(--glass-rim) !important;
+  box-shadow: inset 0 -1px 0 rgba(23, 24, 32, 0.06), 0 8px 24px -12px rgba(23, 24, 32, 0.08);
+}
+
+.section-title,
+.legal-title,
+.home-catalogue-title,
+.cart-header-row .section-title,
+.checkout-header .section-title {
+  color: var(--cc-ink) !important;
+  text-wrap: balance;
+}
+
+.shop-hero-header .section-title {
+  text-wrap: balance;
+}
+
+p, li {
+  text-wrap: pretty;
+}
+
+/* ==========================================================================
+   CONTEMPORARY EDITORIAL SURFACES (LIGHT GALLERY CARDS + SELECTIVE GLASS)
+   ========================================================================== */
+.marshans-product-card-wrap,
+.collection-product-card,
+.order-summary-box,
+.checkout-summary-card,
+.checkout-section-card,
+.checkout-form-panel,
+.checkout-empty-wrap,
+.cart-empty-container,
+.free-shipping-card,
+.auth-card,
+.account-nav-card,
+.account-card,
+.dashboard-card,
+.order-card,
+.legal-content,
+.sidebar-sticky-box,
+.grievance-card,
+.cf-studio-card,
+.studio-card,
+.cf-size-card,
+.cf-customization-explainer,
+.shop-custom-discovery,
+.custom-spot-card:not(.custom-spot-card--studio),
+.industrial-form,
+.industrial-success-box,
+.cart-item-row,
+.lady-craft-info-section,
+.lady-custom-toggle-card,
+.custom-fields-panel,
+.custom-material-card,
+.custom-toggle-card,
+.success-hero-card,
+.confirmation-card,
+.confirmation-cost-card,
+.confirmed-items-box,
+.address-form-box,
+.address-card {
+  background: var(--cc-white) !important;
+  border: 1px solid rgba(216, 209, 198, 0.85) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--glass-shadow-card) !important;
+}
+
+/* Selective frosted glass panels for editorial highlights & overlays */
+.cf-feature-card,
+.glass-panel {
+  background: var(--glass-surface-card) !important;
+  backdrop-filter: var(--glass-blur-md);
+  -webkit-backdrop-filter: var(--glass-blur-md);
+  border: var(--glass-rim) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--glass-shadow-card) !important;
+}
+
+/* Dark Ink-Black Studio Quote & Feature Panels */
+.custom-spot-card--studio,
+.quote-summary-card {
+  background:
+    radial-gradient(62% 72% at 15% 15%, rgba(89, 70, 210, 0.22), transparent 72%),
+    var(--glass-surface-dark) !important;
+  backdrop-filter: var(--glass-blur-md);
+  -webkit-backdrop-filter: var(--glass-blur-md);
+  border: var(--glass-rim-dark) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--glass-shadow-dark) !important;
+  color: var(--cc-text-on-dark) !important;
+}
+
+.marshans-product-card-wrap,
+.collection-product-card {
+  contain: layout style;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.marshans-product-card-wrap:hover,
+.collection-product-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--glass-shadow-hover) !important;
+  border-color: rgba(89, 70, 210, 0.36) !important;
+}
+
+/* Inner stages stay crisp Soft White so product photography stays unobstructed */
+.marshans-image-stage,
+.collection-card-media,
+.gallery-main-stage,
+.gallery-primary-stage {
+  background: var(--cc-white) !important;
+  border-radius: 16px !important;
+  border: 1px solid rgba(216, 209, 198, 0.55) !important;
+  box-shadow: inset 0 1px 0 #FFFFFF, 0 4px 12px -4px rgba(23, 24, 32, 0.06) !important;
+}
+
+.marshans-image-stage,
+.collection-card-media {
+  flex-shrink: 0 !important;
+  min-height: 200px;
+}
+
+/* Floating Translucent Glass Pills, Badges & Modals */
+.marshans-badge-pill,
+.marshans-wishlist-btn,
+.curated-badge-tag,
+.curated-category-tag,
+.stage-expand-btn {
+  background: var(--glass-surface-strong) !important;
+  backdrop-filter: var(--glass-blur-sm);
+  -webkit-backdrop-filter: var(--glass-blur-sm);
+  border: var(--glass-rim) !important;
+  color: var(--cc-ink) !important;
+  box-shadow: 0 6px 16px -4px rgba(23, 24, 32, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+}
+
+.modal-backdrop,
+.order-modal-backdrop,
+.tracking-modal-backdrop {
+  background: rgba(23, 24, 32, 0.48) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.search-dialog,
+.user-dropdown,
+.modal-card,
+.order-modal-card,
+.tracking-modal-card {
+  background: var(--glass-surface-elevated) !important;
+  backdrop-filter: var(--glass-blur-lg);
+  -webkit-backdrop-filter: var(--glass-blur-lg);
+  border: var(--glass-rim) !important;
+  box-shadow: var(--glass-shadow) !important;
+  border-radius: 22px !important;
+}
+
+.glass-panel--strong {
+  background: var(--glass-surface-elevated);
+  backdrop-filter: var(--glass-blur-lg);
+  -webkit-backdrop-filter: var(--glass-blur-lg);
+  border: var(--glass-rim);
+  box-shadow: var(--glass-shadow);
+}
+
+/* Graceful Fallbacks for Browsers Without backdrop-filter Support */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .legal-header,
+  .collection-hero,
+  .cf-feature-card,
+  .glass-panel {
+    background: var(--glass-fallback-card) !important;
+  }
+
+  .custom-spot-card--studio,
+  .quote-summary-card {
+    background: var(--glass-fallback-dark) !important;
+  }
+
+  .search-dialog,
+  .user-dropdown,
+  .modal-card,
+  .order-modal-card,
+  .tracking-modal-card,
+  .marshans-badge-pill,
+  .marshans-wishlist-btn,
+  .glass-panel--strong {
+    background: var(--glass-fallback-card) !important;
+  }
+}
+
+/* ==========================================================================
+   SELECTIVE TACTILE CONTROLS — INDIGO PRIMARY CTAs & CONCRETE SECONDARIES
+   ========================================================================== */
+.btn,
+.btn-primary,
+.btn-outline,
+.btn-accent,
+.lady-order-btn,
+.btn-add-to-cart-primary,
+.btn-add-to-cart,
+.checkout-submit-btn,
+.checkout-action-btn,
+.marshans-quick-add-btn,
+.grid-cart-btn,
+.mobile-filter-drawer-btn {
+  border-radius: 9999px !important;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.btn-primary,
+.lady-order-btn,
+.cf-primary-cta,
+.toast-view-cart-btn,
+.btn-add-to-cart-primary,
+.btn-add-to-cart,
+.checkout-submit-btn,
+.checkout-action-btn,
+.place-order-submit-btn,
+.industrial-submit-btn {
+  background: var(--cc-btn-primary-bg) !important;
+  color: var(--cc-white) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  box-shadow: var(--cc-btn-primary-shadow) !important;
+}
+
+.btn-primary:hover:not(:disabled),
+.lady-order-btn:hover:not(:disabled),
+.cf-primary-cta:hover:not(:disabled),
+.toast-view-cart-btn:hover:not(:disabled),
+.btn-add-to-cart-primary:hover:not(:disabled),
+.btn-add-to-cart:hover:not(:disabled),
+.checkout-submit-btn:hover:not(:disabled),
+.checkout-action-btn:hover:not(:disabled),
+.place-order-submit-btn:hover:not(:disabled),
+.industrial-submit-btn:hover:not(:disabled) {
+  background: var(--cc-btn-primary-hover) !important;
+  color: var(--cc-white) !important;
+  transform: translateY(-2px);
+}
+
+.btn-primary:active:not(:disabled),
+.lady-order-btn:active:not(:disabled),
+.cf-primary-cta:active:not(:disabled),
+.toast-view-cart-btn:active:not(:disabled),
+.btn-add-to-cart-primary:active:not(:disabled),
+.btn-add-to-cart:active:not(:disabled),
+.checkout-submit-btn:active:not(:disabled),
+.checkout-action-btn:active:not(:disabled),
+.place-order-submit-btn:active:not(:disabled),
+.industrial-submit-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow:
+    0 3px 10px -2px rgba(89, 70, 210, 0.4),
+    inset 0 2px 5px rgba(23, 24, 32, 0.28) !important;
+}
+
+/* Raised Concrete / Soft White Secondary Controls & Interactive Selectors */
+.btn-outline,
+.continue-shopping-btn,
+.google-btn,
+.cat-pill,
+.size-pill-btn,
+.pill-btn,
+.mobile-filter-drawer-btn,
+.thumbnail-btn,
+.mat-select-btn,
+.color-swatch-btn,
+.finish-option-card,
+.material-choice-btn,
+.industrial-radio-chip,
+.lady-variant-chip {
+  background: var(--skeu-light-bg) !important;
+  border: 1px solid var(--neo-border) !important;
+  box-shadow: var(--neo-shadow-sm) !important;
+  color: var(--cc-ink);
+}
+
+.btn-outline:hover:not(:disabled),
+.continue-shopping-btn:hover:not(:disabled),
+.google-btn:hover:not(:disabled) {
+  background: var(--cc-white) !important;
+  border-color: var(--cc-indigo) !important;
+  color: var(--cc-ink);
+}
+
+.btn-outline:active:not(:disabled),
+.cat-pill:active:not(:disabled),
+.size-pill-btn:active:not(:disabled),
+.pill-btn:active:not(:disabled),
+.mobile-filter-drawer-btn:active:not(:disabled) {
+  box-shadow: var(--neo-pressed) !important;
+  transform: translateY(1px);
+}
+
+.lady-variant-chip {
+  border-radius: 16px !important;
+}
+
+.lady-variant-chip:hover:not(.selected),
+.mat-select-btn:hover:not(.active),
+.material-choice-btn:hover:not(.active) {
+  border-color: rgba(89, 70, 210, 0.45) !important;
+  box-shadow: var(--neo-shadow-md) !important;
+  transform: translateY(-2px);
+}
+
+/* Selected Interactive State: Ink Black container + Acid Lime highlight badge / Indigo accent */
+.cat-pill.active,
+.size-pill-btn.selected,
+.pill-btn.selected,
+.lady-variant-chip.selected,
+.mat-select-btn.active,
+.color-swatch-btn.active,
+.finish-option-card.active,
+.material-choice-btn.active,
+.industrial-radio-chip.is-checked {
+  background: var(--cc-btn-ink-bg) !important;
+  color: var(--cc-ivory) !important;
+  border-color: var(--cc-indigo) !important;
+  box-shadow:
+    0 10px 24px -8px rgba(23, 24, 32, 0.36),
+    0 0 0 1px rgba(89, 70, 210, 0.55) !important;
+}
+
+.thumbnail-btn {
+  border-radius: 12px !important;
+}
+
+.thumbnail-btn.active {
+  background: var(--cc-white) !important;
+  border-color: var(--cc-indigo) !important;
+  box-shadow: 0 0 0 2px rgba(89, 70, 210, 0.25), var(--neo-shadow-sm) !important;
+}
+
+.size-pill-btn.selected .pill-mod,
+.lady-variant-chip.selected .chip-price,
+.lady-variant-chip.selected .chip-meta-row,
+.mat-select-btn.active p,
+.finish-option-card.active p,
+.material-choice-btn.active .material-btn-sub {
+  color: rgba(244, 240, 232, 0.9) !important;
+}
+
+.mat-select-btn.active strong,
+.finish-option-card.active strong,
+.material-choice-btn.active .material-btn-title,
+.industrial-radio-chip.is-checked span {
+  color: var(--cc-white) !important;
+}
+
+.mat-select-btn.active .mat-badge,
+.lady-variant-chip.selected .chip-badge {
+  background: var(--cc-lime) !important;
+  color: var(--cc-ink) !important;
+}
+
+/* Selective Inset Controls (Inputs, Steppers, Toggles & Track Bars) */
+.form-input,
+.form-select,
+.form-textarea,
+.field-input,
+.industrial-input,
+.checkout-input,
+.checkout-coupon-input,
+.promo-input,
+.search-field-input,
+.quantity-counter-box,
+.stepper-box,
+.qty-stepper-pill,
+.qty-stepper,
+.qty-buttons,
+.infill-slider-block,
+.upload-drop-zone,
+.cf-media-frame,
+.quote-rfq-block,
+.nameplate-live-preview,
+.lady-specs-box,
+.edition-spec-summary-bar,
+.account-nav-bar,
+.status-tabs-row {
+  background: rgba(244, 240, 232, 0.72) !important;
+  border: 1px solid var(--cc-concrete) !important;
+  box-shadow: var(--neo-inset) !important;
+  border-radius: 14px !important;
+}
+
+.nameplate-live-preview {
+  padding: 12px 14px !important;
+}
+
+.material-price-badge {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+.upload-drop-zone {
+  border: 2px dashed rgba(89, 70, 210, 0.32) !important;
+  border-radius: 18px !important;
+}
+
+.upload-drop-zone:hover {
+  border-color: var(--cc-indigo) !important;
+  background: rgba(255, 255, 255, 0.92) !important;
+}
+
+.form-input:focus,
+.form-select:focus,
+.form-textarea:focus,
+.field-input:focus,
+.industrial-input:focus,
+.checkout-input:focus {
+  background: var(--cc-white) !important;
+  border-color: var(--cc-indigo) !important;
+  box-shadow: 0 0 0 3px rgba(89, 70, 210, 0.16), var(--neo-shadow-sm) !important;
+}
+
+.quantity-counter-box,
+.stepper-box {
+  border-radius: 9999px !important;
+}
+
+.qty-adjust-btn,
+.qty-btn,
+.stepper-btn {
+  background: var(--skeu-light-bg) !important;
+  box-shadow: var(--neo-shadow-sm);
+  border-radius: 50% !important;
+  color: var(--cc-ink) !important;
+}
+
+.qty-adjust-btn:active:not(:disabled),
+.qty-btn:active:not(:disabled),
+.stepper-btn:active:not(:disabled) {
+  box-shadow: var(--neo-pressed) !important;
+}
+
+.custom-switch .switch-slider {
+  background-color: var(--cc-concrete);
+  box-shadow: var(--neo-inset) !important;
+  border: 1px solid rgba(23, 24, 32, 0.12);
+}
+
+.custom-switch .switch-slider:before {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F4F0E8 100%) !important;
+  box-shadow: 0 2px 6px rgba(23, 24, 32, 0.25), inset 0 1px 1px #FFFFFF !important;
+}
+
+.custom-switch input:checked + .switch-slider {
+  background: var(--cc-btn-primary-bg) !important;
+}
+
+/* Dark Studio Quote Card Child Contrasts */
+.quote-summary-card .quote-badge {
+  color: var(--cc-lime) !important;
+}
+.quote-summary-card h2,
+.quote-summary-card .currency-symbol,
+.quote-summary-card .quote-amount,
+.quote-summary-card .metric-row strong,
+.quote-summary-card .quantity-select-row,
+.quote-summary-card .qty-num,
+.quote-summary-card .quote-rfq-block h4 {
+  color: var(--cc-white) !important;
+}
+.quote-summary-card .quote-gst-tag,
+.quote-summary-card .metric-row span,
+.quote-summary-card .quote-rfq-block p {
+  color: var(--cc-text-muted-on-dark) !important;
+}
+.quote-summary-card .quote-metrics-list {
+  border-color: rgba(185, 168, 245, 0.18) !important;
+}
+.quote-summary-card .qty-buttons,
+.quote-summary-card .quote-rfq-block {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(185, 168, 245, 0.2) !important;
+  box-shadow: none !important;
+}
+.quote-summary-card .form-input {
+  background: rgba(255, 255, 255, 0.94) !important;
+  color: var(--cc-ink) !important;
+}
+
+/* ==========================================================================
+   ACCESSIBILITY, KEYBOARD FOCUS & SCROLL REVEAL PRIMITIVES
+   ========================================================================== */
+@media (pointer: coarse) {
+  :where(button, select, input:not([type="checkbox"], [type="radio"]), nav a) {
+    min-block-size: var(--target-size);
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--cc-indigo);
+  outline-offset: 2px;
+}
+
+.mh-reveal {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1), transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mh-reveal.is-revealed {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* ==========================================================================
+   RESPONSIVE MOBILE LAYER (<= 768px) — LIGHTWEIGHT GALLERY + INK DOCK
+   ========================================================================== */
+@media (max-width: 768px) {
+  body.site-body {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Trim aurora layer & omit blur on dense grid cards for 60fps mobile */
+  body.site-body::before {
+    inset: -6%;
+    animation: none;
+    background-image:
+      radial-gradient(64% 40% at 15% 18%, var(--aurora-orb-indigo), transparent 72%),
+      radial-gradient(64% 40% at 85% 78%, var(--aurora-orb-lavender), transparent 72%),
+      linear-gradient(180deg, var(--aurora-wash-ivory) 0%, rgba(244, 240, 232, 0.96) 100%);
+  }
+
+  .marshans-product-card-wrap,
+  .collection-product-card,
+  .cf-feature-card,
+  .glass-panel {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  body.site-body:has(.cta-purchase-row, .purchase-action-row, .cart-mobile-sticky-bar, .checkout-mobile-sticky-bar, .custom-studio-mobile-sticky-bar) {
+    padding-bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mh-hero__cue {
+    bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .marshans-screen-auth-toast {
+    bottom: calc(94px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .catalog-category-pills,
+  .account-nav-bar,
+  .status-tabs-row {
+    display: flex;
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 6px;
+    gap: 8px;
+  }
+  .catalog-category-pills::-webkit-scrollbar,
+  .account-nav-bar::-webkit-scrollbar,
+  .status-tabs-row::-webkit-scrollbar {
+    display: none;
+  }
+  .catalog-category-pills > *,
+  .account-nav-bar > *,
+  .status-tabs-row > * {
+    flex-shrink: 0;
+  }
+
+  .home-products-grid,
+  .product-listing-grid,
+  .collection-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+    max-width: 100% !important;
+  }
+
+  .marshans-product-card-wrap {
+    padding: 8px !important;
+    border-radius: 18px !important;
+  }
+
+  .marshans-image-stage {
+    min-height: 150px;
+  }
+
+  /* Frosted Glass Floating Bottom Action Docks */
+  .product-purchase-col .cta-purchase-row,
+  .purchase-action-row,
+  .cart-mobile-sticky-bar,
+  .checkout-mobile-sticky-bar,
+  .custom-studio-mobile-sticky-bar {
+    position: fixed !important;
+    left: 10px;
+    right: 10px;
+    bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+    z-index: 90;
+    margin: 0 !important;
+    padding: 8px 12px;
+    border-radius: 22px;
+    background: var(--glass-surface-strong);
+    backdrop-filter: var(--glass-blur-md);
+    -webkit-backdrop-filter: var(--glass-blur-md);
+    border: var(--glass-rim);
+    box-shadow: var(--glass-shadow);
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .cart-mobile-sticky-bar .sticky-total-meta,
+  .checkout-mobile-sticky-bar .sticky-total-meta,
+  .custom-studio-mobile-sticky-bar .sticky-total-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .cart-mobile-sticky-bar .sticky-total-label,
+  .checkout-mobile-sticky-bar .sticky-total-label,
+  .custom-studio-mobile-sticky-bar .sticky-total-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--cc-text-muted);
+  }
+
+  .cart-mobile-sticky-bar .sticky-total-val,
+  .checkout-mobile-sticky-bar .sticky-total-val,
+  .custom-studio-mobile-sticky-bar .sticky-total-val {
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--cc-ink);
+    line-height: 1.15;
+  }
+
+  .cart-mobile-sticky-bar .btn,
+  .checkout-mobile-sticky-bar .btn,
+  .custom-studio-mobile-sticky-bar .btn {
+    padding: 11px 18px !important;
+    font-size: 12px !important;
+    min-height: 44px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .product-purchase-col .cta-purchase-row .quantity-counter-box,
+  .purchase-action-row .stepper-box {
+    height: 44px !important;
+  }
+
+  .product-purchase-col .cta-purchase-row .btn-add-to-cart-primary,
+  .purchase-action-row .btn-add-to-cart {
+    height: 46px !important;
+    font-size: 12px !important;
+    padding: 0 14px !important;
+    flex: 1;
+  }
+
+  .lady-variant-chips-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .edition-spec-summary-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.site-body::before {
+    animation: none !important;
+  }
+  .mh-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .marshans-product-card-wrap:hover,
+  .collection-product-card:hover,
+  .btn-primary:hover:not(:disabled),
+  .lady-variant-chip:hover:not(.selected) {
+    transform: none !important;
+  }
+}

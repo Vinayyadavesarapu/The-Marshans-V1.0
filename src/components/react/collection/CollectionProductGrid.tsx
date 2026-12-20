@@ -208,24 +208,24 @@ export default function CollectionProductGrid({
           display: flex;
           align-items: center;
           justify-content: space-between;
-          padding-bottom: 16px;
-          margin-bottom: 16px;
-          border-bottom: 1px solid #f4f4f5;
+          padding-bottom: 14px;
+          margin-bottom: 18px;
+          border-bottom: 1px solid rgba(20, 37, 26, 0.08);
         }
 
         .results-count-text {
           font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
           font-size: 13.5px;
-          color: #52525b;
+          color: var(--mh-ink-muted);
         }
 
         .results-count-text strong {
-          color: #09090b;
-          font-weight: 700;
+          color: var(--mh-forest-deep);
+          font-weight: 800;
         }
 
         .results-total-hint {
-          color: #a1a1aa;
+          color: var(--mh-ink-soft);
           font-size: 12px;
         }
 
@@ -233,29 +233,36 @@ export default function CollectionProductGrid({
           display: none;
           align-items: center;
           gap: 8px;
-          background: #ffffff;
-          border: 1px solid #e4e4e7;
-          border-radius: 8px;
-          padding: 8px 14px;
+          background: var(--skeu-light-bg);
+          border: 1px solid var(--neo-border);
+          box-shadow: var(--neo-shadow-sm);
+          border-radius: 9999px;
+          padding: 8px 16px;
+          min-height: 40px;
           font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
           font-size: 12.5px;
           font-weight: 700;
-          color: #18181b;
+          color: var(--mh-forest-deep);
           cursor: pointer;
-          transition: background-color 0.15s ease, border-color 0.15s ease;
+          transition: transform 0.16s ease, box-shadow 0.16s ease;
         }
 
         .mobile-filter-trigger:hover {
-          background-color: #f4f4f5;
-          border-color: #d4d4d8;
+          box-shadow: var(--neo-shadow-md);
+          transform: translateY(-1px);
+        }
+
+        .mobile-filter-trigger:active {
+          box-shadow: var(--neo-pressed);
+          transform: translateY(1px);
         }
 
         .mobile-filter-badge {
-          background: #09090b;
-          color: #ffffff;
+          background: var(--mh-forest-deep);
+          color: var(--mh-ground-cream);
           font-size: 10px;
           font-weight: 800;
-          padding: 2px 6px;
+          padding: 2px 7px;
           border-radius: 999px;
         }
 
@@ -272,14 +279,17 @@ export default function CollectionProductGrid({
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          background: #f4f4f5;
-          border: 1px solid #e4e4e7;
-          border-radius: 6px;
-          padding: 4px 10px;
+          background: var(--glass-surface-strong);
+          backdrop-filter: var(--glass-blur-sm);
+          -webkit-backdrop-filter: var(--glass-blur-sm);
+          border: var(--glass-rim);
+          box-shadow: var(--neo-shadow-sm);
+          border-radius: 9999px;
+          padding: 5px 12px;
           font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
           font-size: 12px;
           font-weight: 600;
-          color: #27272a;
+          color: var(--mh-forest-deep);
         }
 
         .chip-remove {
@@ -287,13 +297,13 @@ export default function CollectionProductGrid({
           border: none;
           padding: 0;
           font-size: 11px;
-          color: #71717a;
+          color: var(--mh-ink-muted);
           cursor: pointer;
           line-height: 1;
         }
 
         .chip-remove:hover {
-          color: #e11d48;
+          color: var(--mh-rose);
         }
 
         .clear-all-chips {
@@ -302,7 +312,7 @@ export default function CollectionProductGrid({
           font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
           font-size: 11.5px;
           font-weight: 700;
-          color: #e11d48;
+          color: var(--mh-rose);
           cursor: pointer;
           text-decoration: underline;
           padding: 4px 8px;
@@ -316,9 +326,12 @@ export default function CollectionProductGrid({
           justify-content: center;
           text-align: center;
           padding: 72px 24px;
-          background: #ffffff;
-          border: 1px dashed #e4e4e7;
-          border-radius: 12px;
+          background: var(--glass-surface-card);
+          backdrop-filter: var(--glass-blur-md);
+          -webkit-backdrop-filter: var(--glass-blur-md);
+          border: var(--glass-rim);
+          box-shadow: var(--glass-shadow-card);
+          border-radius: 24px;
           margin-top: 12px;
         }
 
@@ -326,7 +339,8 @@ export default function CollectionProductGrid({
           width: 64px;
           height: 64px;
           border-radius: 50%;
-          background: #f4f4f5;
+          background: rgba(250, 247, 242, 0.9);
+          box-shadow: var(--neo-inset);
           display: flex;
           align-items: center;
           justify-content: center;
@@ -336,35 +350,37 @@ export default function CollectionProductGrid({
         .empty-title {
           font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
           font-size: 18px;
-          font-weight: 700;
-          color: #18181b;
+          font-weight: 800;
+          color: var(--mh-forest-deep);
           margin: 0 0 8px 0;
         }
 
         .empty-desc {
           font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
           font-size: 14px;
-          color: #71717a;
+          color: var(--mh-ink-muted);
           max-width: 440px;
           line-height: 1.5;
           margin: 0 0 20px 0;
         }
 
         .empty-reset-btn {
-          background: #09090b;
-          color: #ffffff;
-          border: none;
-          padding: 10px 22px;
-          border-radius: 8px;
+          background: var(--skeu-dark-bg);
+          color: var(--mh-ground-cream);
+          border: 1px solid rgba(255, 255, 255, 0.16);
+          box-shadow: var(--skeu-dark-shadow);
+          padding: 11px 24px;
+          border-radius: 9999px;
           font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
           font-size: 13px;
           font-weight: 700;
           cursor: pointer;
-          transition: background-color 0.15s ease;
+          transition: transform 0.16s ease, background 0.16s ease;
         }
 
         .empty-reset-btn:hover {
-          background: #27272a;
+          background: var(--skeu-dark-hover);
+          transform: translateY(-1px);
         }
 
         /* Responsive Breakpoints */

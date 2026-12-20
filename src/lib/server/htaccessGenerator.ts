@@ -17,10 +17,10 @@ export function generateHtaccessContent(mode: LaunchMode): string {
 
   const launchRules = isLaunch
     ? `  # =========================================================================
-  # THE MARSHANS — CUSTOM FORGE LAUNCH MODE REDIRECTS (Temporary HTTP 302)
-  # Automatically generated based on LAUNCH_MODE = 'CUSTOM_FORGE_ONLY'.
+  # THE MARSHANS — LAUNCH / COMING SOON MODE REDIRECTS (Temporary HTTP 302)
+  # Automatically generated based on LAUNCH_MODE = '${mode}'.
   # Switching LAUNCH_MODE to 'RETAIL' removes this entire block automatically.
-  # Note: Bare root / serves the fresh homepage and is NOT redirected.
+  # Note: Bare root / serves the preserved Coming Soon + Lady Justice homepage.
   # =========================================================================
 
   # 1. Custom-3d route -> /product/lady-justice/

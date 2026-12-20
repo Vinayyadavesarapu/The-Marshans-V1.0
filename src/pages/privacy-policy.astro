@@ -1,0 +1,779 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+const effectiveDate = 'December 15, 2026';
+const lastUpdatedDate = 'December 15, 2026';
+
+const privacyJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  'name': 'Privacy Policy — THE MARSHANS',
+  'url': 'https://themarshans.shop/privacy-policy/',
+  'description': 'Privacy Policy explaining how THE MARSHANS collects, uses, stores, shares, and protects customer information across https://themarshans.shop, Razorpay checkout, and WhatsApp order notifications.',
+  'publisher': {
+    '@type': 'Organization',
+    'name': 'THE MARSHANS',
+    'url': 'https://themarshans.shop',
+    'legalName': 'THE MARSHANS',
+    'email': 'official@themarshans.shop',
+    'address': {
+      '@type': 'PostalAddress',
+      'streetAddress': 'Villa no 31 E, Hirise meadows, Mallampet, bachhupally',
+      'addressLocality': 'Hyderabad',
+      'postalCode': '500090',
+      'addressRegion': 'Telangana',
+      'addressCountry': 'IN'
+    }
+  }
+};
+---
+
+<Layout
+  title="Privacy Policy | THE MARSHANS"
+  description="Read THE MARSHANS Privacy Policy covering customer contact details, shipping addresses, Razorpay payment security, transactional WhatsApp order notifications via Meta, analytics, data retention, and customer privacy rights."
+  canonical="https://themarshans.shop/privacy-policy/"
+  noindex={false}
+  jsonLd={privacyJsonLd}
+>
+  <div class="legal-page-wrapper">
+    <!-- Header Section -->
+    <header class="legal-header">
+      <div class="container">
+        <div class="legal-badge-row">
+          <span class="legal-badge">DATA PROTECTION &amp; PRIVACY FRAMEWORK</span>
+          <span class="legal-date">Effective Date: {effectiveDate} • Last Updated: {lastUpdatedDate}</span>
+        </div>
+        <h1 class="legal-title">PRIVACY POLICY</h1>
+        <p class="legal-subtitle">
+          This Privacy Policy explains how <strong>THE MARSHANS</strong> collects, uses, shares, and safeguards your personal information when you visit <a href="https://themarshans.shop">https://themarshans.shop</a>, create an account, place an order, or receive transactional order communications from us.
+        </p>
+        <div class="statutory-notice-card">
+          <div class="statutory-notice-icon" aria-hidden="true">🔒</div>
+          <div class="statutory-notice-text">
+            <strong>Public Access &amp; Transparency Commitment:</strong>
+            <p>
+              This Privacy Policy is publicly accessible without login, account registration, or cookie consent gates. We never store your full card details, and we do not enroll customers in promotional WhatsApp messages automatically.
+            </p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <div class="container legal-body-container">
+      <div class="legal-layout">
+        <!-- Quick Table of Contents Sidebar -->
+        <aside class="legal-sidebar" aria-label="Table of Contents">
+          <div class="sidebar-sticky-box">
+            <h3 class="sidebar-title">PRIVACY SECTIONS</h3>
+            <nav class="toc-nav">
+              <ol class="toc-list">
+                <li><a href="#section-1">1. Introduction &amp; Business Identity</a></li>
+                <li><a href="#section-2">2. Information We Collect</a></li>
+                <li><a href="#section-3">3. How We Use Information</a></li>
+                <li><a href="#section-4">4. WhatsApp Communications</a></li>
+                <li><a href="#section-5">5. Payment Security</a></li>
+                <li><a href="#section-6">6. Cookies &amp; Analytics</a></li>
+                <li><a href="#section-7">7. Information Sharing</a></li>
+                <li><a href="#section-8">8. Data Retention</a></li>
+                <li><a href="#section-9">9. Data Security</a></li>
+                <li><a href="#section-10">10. Your Privacy Rights</a></li>
+                <li><a href="#section-11">11. Children&rsquo;s Privacy</a></li>
+                <li><a href="#section-12">12. Updates to This Policy</a></li>
+                <li><a href="#section-13">13. Contact Information</a></li>
+              </ol>
+            </nav>
+            <div class="sidebar-policy-link">
+              <p>Related store policies:</p>
+              <a href="/terms-and-conditions" class="btn-text-link">Terms &amp; Conditions →</a>
+              <br />
+              <a href="/refund-policy" class="btn-text-link" style="display:inline-block;margin-top:6px;">Refund Policy →</a>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Legal Content Sections -->
+        <article class="legal-content">
+          <!-- 1. Introduction & Business Identity -->
+          <section id="section-1" class="policy-section">
+            <span class="section-number">Section 01</span>
+            <h2>1. Introduction &amp; Business Identity</h2>
+            <p>
+              <strong>THE MARSHANS</strong> operates the e-commerce storefront accessible at <a href="https://themarshans.shop">https://themarshans.shop</a>, offering precision 3D-printed creations, statues, architectural models, ambient lighting, collectibles, and on-demand custom 3D fabrication services from Hyderabad, Telangana, India.
+            </p>
+            <p>
+              We respect your privacy and are committed to handling personal data responsibly in accordance with applicable Indian laws, including the Information Technology Act, 2000 (and rules framed thereunder), the Consumer Protection (E-Commerce) Rules, 2020, and applicable digital personal data protection standards.
+            </p>
+            <div class="policy-box">
+              <h4>Data Controller Identity</h4>
+              <ul>
+                <li><strong>Store &amp; Legal Business Name:</strong> THE MARSHANS</li>
+                <li><strong>GSTIN:</strong> <code>36GTSPM5280F1Z3</code></li>
+                <li><strong>Registered Facility Address:</strong> Villa no 31 E, Hirise meadows, Mallampet, bachhupally, Hyderabad-500090, Telangana, India</li>
+                <li><strong>Official Website:</strong> <a href="https://themarshans.shop">https://themarshans.shop</a></li>
+                <li><strong>Privacy &amp; Support Email:</strong> <a href="mailto:official@themarshans.shop">official@themarshans.shop</a></li>
+              </ul>
+            </div>
+            <div class="policy-meta-pill">
+              <span><strong>Effective Date:</strong> {effectiveDate}</span>
+              <span class="meta-separator">|</span>
+              <span><strong>Last Updated:</strong> {lastUpdatedDate}</span>
+            </div>
+          </section>
+
+          <!-- 2. Information We Collect -->
+          <section id="section-2" class="policy-section">
+            <span class="section-number">Section 02</span>
+            <h2>2. Information We Collect</h2>
+            <p>We collect only the information necessary to provide our storefront experience, fulfill orders, verify payments, and support your purchases:</p>
+            <ul class="definition-list">
+              <li>
+                <strong>Customer Name &amp; Contact Information:</strong> Your full name, email address, and phone number provided when you sign in (using Google Sign-In or Phone OTP verification) or place an order.
+              </li>
+              <li>
+                <strong>Delivery &amp; Billing Addresses:</strong> Recipient full name, delivery street address, landmark (if provided), city, state, PIN code, country, and delivery contact number so shipments can be routed accurately.
+              </li>
+              <li>
+                <strong>Order &amp; Transaction Information:</strong> Order reference numbers, purchased items and size/edition selections, subtotal and shipping breakdown, applied coupon codes, fulfillment status, courier tracking details, and payment verification references (such as payment gateway order IDs, payment IDs, and paid/failed status).
+              </li>
+              <li>
+                <strong>Voluntarily Submitted Custom Details &amp; Inquiries:</strong> Personalized text entered for custom items (for example, bespoke nameplate names or designations), design/quote parameters or project requirements submitted through custom fabrication forms, shopping bag or saved wishlist selections, and support messages sent to our team.
+              </li>
+              <li>
+                <strong>Technical &amp; Usage Information:</strong> Standard browser and session data generated when pages load, together with aggregated traffic and page-view analytics recorded by Google Analytics (GA4).
+              </li>
+            </ul>
+          </section>
+
+          <!-- 3. How We Use Customer Information -->
+          <section id="section-3" class="policy-section">
+            <span class="section-number">Section 03</span>
+            <h2>3. How We Use Customer Information</h2>
+            <p>We use the personal information we collect strictly for legitimate storefront and operational purposes:</p>
+            <ul>
+              <li><strong>Order Processing &amp; Fulfilment:</strong> Preparing, 3D printing, quality-checking, packaging, and dispatching standard, made-to-order, and personalized orders.</li>
+              <li><strong>Delivery Updates &amp; Customer Support:</strong> Sharing courier tracking updates, resolving delivery exceptions, processing eligible returns/replacements/refunds, and responding to customer inquiries.</li>
+              <li><strong>Payment Processing &amp; Reconciliation:</strong> Initiating prepaid checkout transactions, verifying payment authorization on our server, and preventing unauthorized or duplicate charges.</li>
+              <li><strong>WhatsApp Order Notifications:</strong> Sending timely transactional notifications regarding order confirmation, production progress, dispatch, and delivery status.</li>
+              <li><strong>Account Continuity &amp; History:</strong> Allowing signed-in customers to view saved delivery addresses and retrieve their historical order records accurately within THE MARSHANS storefront.</li>
+              <li><strong>Legal &amp; Tax Compliance:</strong> Issuing GST-compliant invoices and maintaining accounting records required under Indian law.</li>
+            </ul>
+          </section>
+
+          <!-- 4. WhatsApp Communications -->
+          <section id="section-4" class="policy-section">
+            <span class="section-number">Section 04</span>
+            <h2>4. WhatsApp Communications</h2>
+            <p>
+              When you place an order or verify your contact number on THE MARSHANS, you may receive <strong>transactional</strong> notifications on WhatsApp strictly related to your active purchases—such as order confirmations, custom production milestones, dispatch tracking links, and delivery updates.
+            </p>
+            <div class="policy-box">
+              <h4>How WhatsApp Messaging Works</h4>
+              <ul>
+                <li><strong>Meta WhatsApp Business Platform:</strong> Transactional WhatsApp messages are delivered through <strong>Meta&rsquo;s WhatsApp Business Platform (WhatsApp Business Cloud API)</strong> using your verified order phone number and relevant order summary parameters.</li>
+                <li><strong>Transactional Purpose Only — No Automatic Promotional Consent:</strong> Receiving order or delivery updates via WhatsApp does <em>not</em> constitute automatic consent to receive promotional campaigns, marketing broadcasts, or third-party advertisements.</li>
+                <li><strong>Opt-Out &amp; Preferences:</strong> If you do not wish to receive WhatsApp transactional notifications or would like to update your contact preferences, you can reply directly per WhatsApp controls or write to <a href="mailto:official@themarshans.shop">official@themarshans.shop</a> with your order number or phone number.</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 5. Payment Security -->
+          <section id="section-5" class="policy-section">
+            <span class="section-number">Section 05</span>
+            <h2>5. Payment Security</h2>
+            <p>
+              All online payments on THE MARSHANS (via UPI, Debit Cards, Credit Cards, and NetBanking) are processed through our authorized Indian payment gateway partner, <strong>Razorpay</strong>.
+            </p>
+            <div class="policy-callout-warning">
+              <strong>No Storage of Card Credentials:</strong> THE MARSHANS does <strong>not</strong> collect, view, or store complete credit or debit card numbers, CVV/CVC security codes, UPI PINs, or net banking passwords on our servers. All sensitive payment inputs are handled directly within encrypted payment gateway interfaces, and our backend records only non-sensitive transaction reference IDs and server-verified payment status for order confirmation and refund processing.
+            </div>
+          </section>
+
+          <!-- 6. Cookies and Website Analytics -->
+          <section id="section-6" class="policy-section">
+            <span class="section-number">Section 06</span>
+            <h2>6. Cookies, Browser Storage &amp; Website Analytics</h2>
+            <p>
+              Our website uses limited cookies and browser storage mechanisms to keep essential storefront features working properly and to measure overall site traffic:
+            </p>
+            <ul>
+              <li><strong>Google Analytics (GA4):</strong> This website includes Google Analytics (<code>gtag.js</code>, Measurement ID <code>G-2XPFN32BRR</code>) to understand aggregate page visits, navigation patterns, and storefront performance.</li>
+              <li><strong>Authentication &amp; Essential Storefront Storage:</strong> We use standard browser storage (<code>localStorage</code>, <code>sessionStorage</code>, and IndexedDB managed by Firebase Authentication and storefront state caches) to maintain signed-in sessions, preserve items in your shopping bag and wishlist, remember applied coupon codes during checkout, and reduce repeated requests for your saved addresses.</li>
+              <li><strong>No Cookie Gate on This Policy:</strong> Viewing this Privacy Policy or public catalog pages does not require account registration or clicking a cookie acceptance wall. You can manage or clear cookies and browser site storage through your browser settings at any time (clearing storage may sign you out or reset your local cart cache).</li>
+            </ul>
+          </section>
+
+          <!-- 7. Sharing Information With Third Parties -->
+          <section id="section-7" class="policy-section">
+            <span class="section-number">Section 07</span>
+            <h2>7. Sharing Customer Information</h2>
+            <p>
+              THE MARSHANS does <strong>not</strong> sell your personal information. However, running an e-commerce store requires sharing necessary information with trusted service providers who perform services strictly on our behalf or enable order delivery and compliance:
+            </p>
+            <ul>
+              <li><strong>Delivery &amp; Logistics Partners:</strong> Recipient name, delivery address, PIN code, phone number, and parcel details are shared with logistics aggregators and domestic courier carriers (such as Shiprocket, Delhivery, BlueDart, DTDC, Xpressbees, Ecom Express, or assigned shipping partners) solely to pick up, transport, and deliver your order.</li>
+              <li><strong>Payment Gateway Provider:</strong> Order amount, reference identifiers, and customer contact details required to initiate and verify payments or issue refunds are processed through <strong>Razorpay</strong>.</li>
+              <li><strong>WhatsApp Messaging Infrastructure:</strong> Recipient WhatsApp phone numbers and transactional template parameters (such as customer name, order reference, and status details) are transmitted to <strong>Meta Platforms, Inc. (WhatsApp Business Cloud API)</strong> to deliver order notifications.</li>
+              <li><strong>Authentication, Hosting &amp; Analytics Providers:</strong> Account authentication relies on <strong>Google Firebase Authentication</strong> (Google Sign-In and SMS OTP), aggregated site measurement relies on <strong>Google Analytics</strong>, and storefront pages/data are hosted on secure cloud and web hosting infrastructure (including Hostinger and our store-isolated API server for THE MARSHANS).</li>
+              <li><strong>Legal &amp; Regulatory Disclosures:</strong> We may disclose necessary records if required by Indian tax authorities, consumer courts, law enforcement agencies, or valid judicial orders.</li>
+            </ul>
+          </section>
+
+          <!-- 8. Data Retention -->
+          <section id="section-8" class="policy-section">
+            <span class="section-number">Section 08</span>
+            <h2>8. Data Retention</h2>
+            <p>We retain customer data only for as long as necessary to fulfill the purposes outlined in this Privacy Policy:</p>
+            <ul>
+              <li><strong>Account &amp; Saved Address Records:</strong> Retained while your customer account remains active so you can sign in and access your order history and saved delivery details, unless you request deletion.</li>
+              <li><strong>Order, Payment &amp; Tax Records:</strong> Transaction details, order items, and GST invoice records are retained for periods required under Indian tax, accounting, audit, and consumer protection laws.</li>
+              <li><strong>Custom Nameplate &amp; Submitted Specifications:</strong> Retained for active fabrication, quality control, post-delivery support, and warranty/replacement resolution.</li>
+            </ul>
+          </section>
+
+          <!-- 9. Data Security -->
+          <section id="section-9" class="policy-section">
+            <span class="section-number">Section 09</span>
+            <h2>9. Data Security</h2>
+            <p>
+              We apply practical technical and organizational safeguards designed to protect your personal data against unauthorized access, alteration, or misuse:
+            </p>
+            <ul>
+              <li>All storefront pages, authentication tokens, and API communications use encrypted HTTPS/TLS connections.</li>
+              <li>Customer account endpoints verify server-side Firebase authentication tokens so authenticated customers can access only their own order history and profile records, with strict store-level separation between THE MARSHANS and other storefronts.</li>
+              <li>Online payment verification relies on server-side cryptographic signature checks through Razorpay before marking an order as paid.</li>
+            </ul>
+            <p>
+              While we take reasonable care to protect information, no method of electronic transmission or internet storage can be guaranteed 100% immune from risk.
+            </p>
+          </section>
+
+          <!-- 10. Customer Rights -->
+          <section id="section-10" class="policy-section">
+            <span class="section-number">Section 10</span>
+            <h2>10. Your Privacy Rights &amp; Requests</h2>
+            <p>Depending on applicable law, you may exercise the following rights regarding your personal information held by THE MARSHANS:</p>
+            <ul>
+              <li><strong>Right to Access:</strong> Review your profile, saved addresses, and order history directly from your authenticated <a href="/account">My Account</a> portal or request a summary of your personal data held by us.</li>
+              <li><strong>Right to Correction:</strong> Update inaccurate contact details or saved delivery addresses in your account settings or contact us to correct order-related details prior to dispatch.</li>
+              <li><strong>Right to Erasure / Account Deletion:</strong> Request deletion of your customer account and personal profile information by emailing <a href="mailto:official@themarshans.shop">official@themarshans.shop</a> from your registered email address or contacting support. Requests are honored promptly, except where retention of invoice or transaction records is legally required for tax compliance or dispute resolution.</li>
+              <li><strong>Communication Preferences:</strong> Request to stop receiving optional notifications at any time via email.</li>
+            </ul>
+          </section>
+
+          <!-- 11. Children's Privacy -->
+          <section id="section-11" class="policy-section">
+            <span class="section-number">Section 11</span>
+            <h2>11. Children&rsquo;s Privacy</h2>
+            <p>
+              Our Website and ordering workflows are intended for individuals aged 18 years or older (or minors purchasing with verifiable parental or legal guardian consent, as outlined in our Terms &amp; Conditions). THE MARSHANS does not knowingly collect personal data directly from children under 18 without appropriate guardian supervision. If a parent or guardian believes a minor has submitted personal information directly, please contact us at <a href="mailto:official@themarshans.shop">official@themarshans.shop</a> so we can review and delete it.
+            </p>
+          </section>
+
+          <!-- 12. Updates to This Policy -->
+          <section id="section-12" class="policy-section">
+            <span class="section-number">Section 12</span>
+            <h2>12. Updates to This Policy</h2>
+            <p>
+              We may revise this Privacy Policy periodically to reflect updates to our storefront services, legal obligations, or third-party integrations (such as payment, shipping, or WhatsApp Business Platform updates). Any updated version will be published on this page with the revised &ldquo;Last Updated&rdquo; date. Continued use of the Website after updates take effect signifies acknowledgement of the revised policy.
+            </p>
+          </section>
+
+          <!-- 13. Contact Information -->
+          <section id="section-13" class="policy-section">
+            <span class="section-number">Section 13</span>
+            <h2>13. Contact Information</h2>
+            <p>
+              For privacy questions, data access/correction/deletion requests, or grievance redressal under applicable e-commerce and data protection rules, please contact us using the details below:
+            </p>
+            <div class="grievance-card">
+              <div class="grievance-header">
+                <h3>PRIVACY &amp; GRIEVANCE CONTACT DESK</h3>
+                <span class="verified-pill">✓ THE MARSHANS Support</span>
+              </div>
+              <div class="grievance-grid">
+                <div class="grievance-item">
+                  <span class="grievance-label">Store / Legal Business Name</span>
+                  <span class="grievance-val">THE MARSHANS</span>
+                </div>
+                <div class="grievance-item">
+                  <span class="grievance-label">Goods &amp; Services Tax (GSTIN)</span>
+                  <span class="grievance-val"><code>36GTSPM5280F1Z3</code></span>
+                </div>
+                <div class="grievance-item full-width">
+                  <span class="grievance-label">Registered Business Address</span>
+                  <span class="grievance-val">Villa no 31 E, Hirise meadows, Mallampet, bachhupally, Hyderabad-500090, Telangana, India</span>
+                </div>
+                <div class="grievance-item">
+                  <span class="grievance-label">Privacy &amp; Support Email</span>
+                  <span class="grievance-val"><a href="mailto:official@themarshans.shop">official@themarshans.shop</a></span>
+                </div>
+                <div class="grievance-item">
+                  <span class="grievance-label">Official Storefront URL</span>
+                  <span class="grievance-val"><a href="https://themarshans.shop" target="_blank" rel="noopener noreferrer">https://themarshans.shop</a></span>
+                </div>
+                <div class="grievance-item">
+                  <span class="grievance-label">Support Phone / WhatsApp Contact</span>
+                  <span class="grievance-val"><code>[SUPPORT PHONE NUMBER — TO BE ADDED]</code></span>
+                </div>
+                <div class="grievance-item">
+                  <span class="grievance-label">Designated Grievance Officer</span>
+                  <span class="grievance-val"><code>[GRIEVANCE OFFICER NAME — TO BE ADDED]</code></span>
+                </div>
+              </div>
+              <div class="grievance-footer">
+                <p>Privacy and consumer grievance requests are acknowledged within 48 hours of receipt at official@themarshans.shop.</p>
+              </div>
+            </div>
+          </section>
+        </article>
+      </div>
+    </div>
+  </div>
+</Layout>
+
+<style>
+  .legal-page-wrapper {
+    background-color: #fafafa;
+    min-height: 85vh;
+    padding-bottom: 96px;
+    color: #18181b;
+  }
+
+  .legal-header {
+    background: #ffffff;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    padding: clamp(36px, 6vw, 64px) 0 clamp(28px, 4vw, 48px);
+  }
+
+  .legal-badge-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+
+  .legal-badge {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    background: #18181b;
+    color: #ffffff;
+    padding: 4px 10px;
+    border-radius: 4px;
+    text-transform: uppercase;
+  }
+
+  .legal-date {
+    font-size: 13px;
+    color: #71717a;
+    font-weight: 500;
+  }
+
+  .legal-title {
+    font-family: var(--font-display, Impact, sans-serif);
+    font-size: clamp(36px, 6vw, 64px);
+    letter-spacing: 0.04em;
+    line-height: 1.05;
+    margin: 0 0 16px 0;
+    color: #09090b;
+  }
+
+  .legal-subtitle {
+    font-size: clamp(15px, 1.8vw, 17px);
+    line-height: 1.6;
+    color: #52525b;
+    max-width: 820px;
+    margin: 0 0 28px 0;
+  }
+
+  .legal-subtitle a {
+    color: #e11d48;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .statutory-notice-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    background: #f4f4f5;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    border-left: 4px solid #18181b;
+    border-radius: var(--radius-sm, 6px);
+    padding: 16px 20px;
+    max-width: 860px;
+  }
+
+  .statutory-notice-icon {
+    font-size: 22px;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+
+  .statutory-notice-text strong {
+    display: block;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #09090b;
+    margin-bottom: 4px;
+  }
+
+  .statutory-notice-text p {
+    font-size: 13px;
+    line-height: 1.5;
+    color: #3f3f46;
+    margin: 0;
+  }
+
+  .legal-body-container {
+    padding-top: 48px;
+  }
+
+  .legal-layout {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    gap: 48px;
+    align-items: start;
+  }
+
+  .legal-sidebar {
+    position: relative;
+  }
+
+  .sidebar-sticky-box {
+    position: sticky;
+    top: 96px;
+    background: #ffffff;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    border-radius: var(--radius-md, 12px);
+    padding: 24px;
+    max-height: calc(100vh - 120px);
+    overflow-y: auto;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.02);
+  }
+
+  .sidebar-title {
+    font-family: var(--font-display, Impact, sans-serif);
+    font-size: 18px;
+    letter-spacing: 0.08em;
+    color: #09090b;
+    margin: 0 0 16px 0;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  }
+
+  .toc-nav {
+    margin-bottom: 24px;
+  }
+
+  .toc-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .toc-list li a {
+    font-size: 13px;
+    line-height: 1.4;
+    color: #52525b;
+    display: block;
+    padding: 4px 6px;
+    border-radius: 4px;
+    transition: all 0.15s ease;
+  }
+
+  .toc-list li a:hover {
+    color: #09090b;
+    background-color: #f4f4f5;
+    transform: translateX(3px);
+  }
+
+  .sidebar-policy-link {
+    border-top: 1px solid rgba(0, 0, 0, 0.08);
+    padding-top: 16px;
+  }
+
+  .sidebar-policy-link p {
+    font-size: 12px;
+    color: #71717a;
+    margin: 0 0 6px 0;
+  }
+
+  .btn-text-link {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #e11d48;
+    text-transform: uppercase;
+  }
+
+  .btn-text-link:hover {
+    text-decoration: underline;
+  }
+
+  .legal-content {
+    background: #ffffff;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    border-radius: var(--radius-md, 12px);
+    padding: clamp(24px, 5vw, 56px);
+    max-width: 900px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.02);
+  }
+
+  .policy-section {
+    padding-bottom: 40px;
+    margin-bottom: 40px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  }
+
+  .policy-section:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+    margin-bottom: 0;
+  }
+
+  .section-number {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.15em;
+    color: #a1a1aa;
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .policy-section h2 {
+    font-family: var(--font-display, Impact, sans-serif);
+    font-size: clamp(24px, 3.2vw, 32px);
+    letter-spacing: 0.04em;
+    color: #09090b;
+    margin: 0 0 18px 0;
+    line-height: 1.15;
+  }
+
+  .policy-section p {
+    font-size: 15px;
+    line-height: 1.7;
+    color: #3f3f46;
+    margin: 0 0 16px 0;
+  }
+
+  .policy-section ul,
+  .policy-section ol {
+    margin: 0 0 18px 0;
+    padding-left: 24px;
+    color: #3f3f46;
+  }
+
+  .policy-section li {
+    font-size: 14px;
+    line-height: 1.65;
+    margin-bottom: 10px;
+  }
+
+  .policy-section a {
+    color: #e11d48;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .policy-section a:hover {
+    color: #be123c;
+  }
+
+  .policy-section code {
+    background: #f4f4f5;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 13px;
+    color: #18181b;
+  }
+
+  .policy-meta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+    color: #71717a;
+    background: #f4f4f5;
+    padding: 8px 16px;
+    border-radius: 6px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+  }
+
+  .meta-separator {
+    color: #d4d4d8;
+  }
+
+  .definition-list {
+    list-style: none;
+    padding-left: 0 !important;
+  }
+
+  .definition-list li {
+    background: #fafafa;
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    border-radius: 6px;
+    padding: 12px 16px;
+    margin-bottom: 10px;
+  }
+
+  .definition-list strong {
+    color: #09090b;
+  }
+
+  .policy-box {
+    background: #fafafa;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    border-radius: 8px;
+    padding: 20px 24px;
+    margin: 20px 0;
+  }
+
+  .policy-box h4 {
+    font-size: 15px;
+    font-weight: 700;
+    color: #09090b;
+    margin: 0 0 12px 0;
+  }
+
+  .policy-callout-warning {
+    background: #fffbeb;
+    border: 1px solid #fef3c7;
+    border-left: 4px solid #f59e0b;
+    border-radius: 6px;
+    padding: 14px 18px;
+    font-size: 14px;
+    line-height: 1.55;
+    color: #92400e;
+    margin: 20px 0;
+  }
+
+  .grievance-card {
+    background: #ffffff;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-top: 20px;
+  }
+
+  .grievance-header {
+    background: #18181b;
+    color: #ffffff;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .grievance-header h3 {
+    font-family: var(--font-display, Impact, sans-serif);
+    font-size: 18px;
+    letter-spacing: 0.06em;
+    color: #ffffff;
+    margin: 0;
+  }
+
+  .verified-pill {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    background: #22c55e;
+    color: #ffffff;
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+
+  .grievance-grid {
+    padding: 20px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .grievance-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .grievance-item.full-width {
+    grid-column: 1 / -1;
+  }
+
+  .grievance-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #71717a;
+  }
+
+  .grievance-val {
+    font-size: 14px;
+    color: #18181b;
+    font-weight: 500;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .grievance-val code {
+    background: #f4f4f5;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 13px;
+  }
+
+  .grievance-footer {
+    background: #fafafa;
+    border-top: 1px solid rgba(0, 0, 0, 0.08);
+    padding: 12px 20px;
+  }
+
+  .grievance-footer p {
+    font-size: 12px;
+    color: #71717a;
+    margin: 0;
+  }
+
+  @media (max-width: 1024px) {
+    .legal-layout {
+      grid-template-columns: 1fr;
+      gap: 32px;
+    }
+
+    .legal-sidebar {
+      display: none;
+    }
+
+    .grievance-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .legal-header {
+      padding: 32px 0 24px;
+    }
+
+    .legal-content {
+      padding: 20px;
+    }
+
+    .statutory-notice-card {
+      flex-direction: column;
+      gap: 8px;
+    }
+  }
+</style>

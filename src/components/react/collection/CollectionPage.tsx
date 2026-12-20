@@ -346,7 +346,7 @@ export default function CollectionPage({
 
       <style>{`
         .collection-page-root {
-          background-color: #ffffff;
+          background: transparent;
           width: 100%;
           min-height: 85vh;
           box-sizing: border-box;
@@ -361,8 +361,11 @@ export default function CollectionPage({
 
         /* Breadcrumbs */
         .collection-breadcrumbs-bar {
-          background-color: #faf9f7;
-          border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+          background: rgba(244, 240, 232, 0.82);
+          backdrop-filter: var(--glass-blur-sm);
+          -webkit-backdrop-filter: var(--glass-blur-sm);
+          border-bottom: 1px solid rgba(216, 209, 198, 0.72);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 14px -8px rgba(23, 24, 32, 0.08);
           padding: 14px 0;
         }
 
@@ -373,34 +376,34 @@ export default function CollectionPage({
           font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
           font-size: 12px;
           font-weight: 500;
-          color: #71717a;
+          color: var(--cc-text-muted);
           flex-wrap: wrap;
         }
 
         .breadcrumb-link {
-          color: #71717a;
+          color: var(--cc-text-muted);
           text-decoration: none;
           transition: color 0.15s ease;
         }
 
         .breadcrumb-link:hover {
-          color: #09090b;
+          color: var(--cc-indigo);
         }
 
         .breadcrumb-sep {
-          color: #d4d4d8;
+          color: #6E7082;
           font-size: 10px;
         }
 
         .breadcrumb-current {
-          color: #09090b;
+          color: var(--cc-ink);
           font-weight: 700;
         }
 
         /* Main Grid Section */
         .collection-main-section {
           padding: 36px 0 80px;
-          background-color: #ffffff;
+          background: transparent;
         }
 
         .collection-layout-grid {
@@ -413,12 +416,14 @@ export default function CollectionPage({
           display: block;
         }
 
-        /* Mobile Drawer */
+        /* Mobile Drawer (Dark Ink Black glass panel for balanced contrast) */
         .mobile-filter-backdrop {
           position: fixed;
           inset: 0;
-          background: rgba(0, 0, 0, 0.5);
-          z-index: 999;
+          background: rgba(23, 24, 32, 0.56);
+          backdrop-filter: blur(8px);
+          -webkit-backdrop-filter: blur(8px);
+          z-index: 1100;
           opacity: 0;
           pointer-events: none;
           transition: opacity 0.25s ease;
@@ -436,13 +441,25 @@ export default function CollectionPage({
           bottom: 0;
           width: 88%;
           max-width: 380px;
-          background: #ffffff;
-          z-index: 1000;
+          background: var(--glass-surface-elevated);
+          backdrop-filter: var(--glass-blur-lg);
+          -webkit-backdrop-filter: var(--glass-blur-lg);
+          border-left: var(--glass-rim);
+          z-index: 1101;
           transform: translateX(100%);
           transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
           display: flex;
           flex-direction: column;
-          box-shadow: -6px 0 24px rgba(0, 0, 0, 0.15);
+          box-shadow: -12px 0 36px rgba(23, 24, 32, 0.24);
+        }
+
+        @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+          .collection-breadcrumbs-bar {
+            background: #F4F0E8;
+          }
+          .mobile-filter-drawer {
+            background: #F4F0E8;
+          }
         }
 
         .mobile-filter-drawer.open {
@@ -454,7 +471,7 @@ export default function CollectionPage({
           align-items: center;
           justify-content: space-between;
           padding: 18px 20px;
-          border-bottom: 1px solid #f4f4f5;
+          border-bottom: 1px solid rgba(23, 24, 32, 0.08);
         }
 
         .drawer-title-wrap {
@@ -468,22 +485,28 @@ export default function CollectionPage({
           font-size: 13px;
           font-weight: 800;
           letter-spacing: 0.1em;
-          color: #09090b;
+          color: var(--cc-ink);
         }
 
         .drawer-count-badge {
           font-size: 12px;
-          color: #0284c7;
+          color: var(--cc-indigo);
           font-weight: 700;
         }
 
         .drawer-close-btn {
-          background: transparent;
-          border: none;
-          padding: 6px;
-          font-size: 16px;
-          color: #71717a;
+          width: 34px;
+          height: 34px;
+          border-radius: 50%;
+          background: var(--skeu-light-bg);
+          border: 1px solid var(--neo-border);
+          box-shadow: var(--neo-shadow-sm);
+          font-size: 14px;
+          color: var(--cc-ink);
           cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
         }
 
         .mobile-drawer-body {
@@ -499,34 +522,36 @@ export default function CollectionPage({
           display: flex;
           align-items: center;
           gap: 12px;
-          padding: 16px 20px;
-          border-top: 1px solid #f4f4f5;
-          background: #ffffff;
+          padding: 14px 20px calc(16px + env(safe-area-inset-bottom, 0px));
+          border-top: 1px solid rgba(23, 24, 32, 0.08);
+          background: var(--glass-surface-strong);
         }
 
         .drawer-reset-btn {
           flex: 1;
           height: 44px;
-          background: #f4f4f5;
-          border: 1px solid #e4e4e7;
-          border-radius: 8px;
+          background: var(--skeu-light-bg);
+          border: 1px solid var(--neo-border);
+          box-shadow: var(--neo-shadow-sm);
+          border-radius: 9999px;
           font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
           font-size: 13px;
           font-weight: 700;
-          color: #3f3f46;
+          color: var(--cc-ink);
           cursor: pointer;
         }
 
         .drawer-apply-btn {
           flex: 2;
           height: 44px;
-          background: #09090b;
-          border: none;
-          border-radius: 8px;
+          background: var(--cc-btn-primary-bg);
+          border: 1px solid rgba(255, 255, 255, 0.2);
+          box-shadow: var(--cc-btn-primary-shadow);
+          border-radius: 9999px;
           font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
           font-size: 13px;
           font-weight: 700;
-          color: #ffffff;
+          color: #FFFFFF;
           cursor: pointer;
         }
 

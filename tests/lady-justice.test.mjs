@@ -20,11 +20,12 @@ test('Lady Justice image exists and is a valid transparent or truecolor PNG', ()
   assert.ok(existsSync(resolve('public/assets/products/custom-forge/6 inches back.png')), '6 inches back.png exists');
 });
 
-test('Homepage features Lady Justice section prominently', () => {
+test('Homepage features Lady Justice section alongside full retail sections', () => {
   const home = read('src/pages/index.astro');
-  assert.ok(home.includes('featured-lady-section'), 'featured-lady-section is present');
-  assert.ok(home.includes('Lady Justice Statue'), 'Lady Justice Statue is present');
-  assert.ok(home.includes('/product/lady-justice/'), 'Links directly to /product/lady-justice/');
+  const feature = read('src/components/home/HomeLadyJusticeFeature.astro');
+  assert.ok(home.includes('<HomeLadyJusticeFeature'), 'HomeLadyJusticeFeature is mounted on homepage');
+  assert.match(feature, /LADY JUSTICE/, 'Lady Justice headline is present');
+  assert.match(feature, /\/product\/lady-justice\//, 'Links directly to /product/lady-justice/');
 });
 
 test('HomeLadyJusticeFeature contains all required editorial content, compact dimensions, and CTA link', () => {
@@ -106,18 +107,20 @@ test('LadyJusticePurchase component enforces variant selection, Custom Mode rule
 
   // Standard cart journey
   assert.match(purchase, /addCustomForgeToCart\(/, 'adds configured product to cart');
-  assert.match(purchase, /Added to Your Shopping Bag/, 'shows Add to Cart confirmation toast');
-  assert.match(purchase, /View Bag & Checkout/, 'links to cart view');
+  assert.match(purchase, /Added to your bag/, 'shows compact Add to Cart toast notification');
+  assert.doesNotMatch(purchase, /qty-picker-wrap/, 'does NOT render quantity selector above Add to Bag button');
   assert.doesNotMatch(purchase, /createOrder\(/, 'does NOT submit to retail orders');
 });
 
-test('Custom 3D page (/custom-3d) redirects directly to Lady Justice product page', () => {
+test('Custom 3D page (/custom-3d) mounts Custom 3D Studio, Lady Justice showcase, and Industrial Orders form', () => {
   const pagePath = resolve('src/pages/custom-3d.astro');
   assert.ok(existsSync(pagePath), 'custom-3d.astro exists');
   const page = read('src/pages/custom-3d.astro');
 
-  assert.match(page, /Astro\.redirect\('\/product\/lady-justice\/'/, 'redirects to Lady Justice product page');
-  assert.doesNotMatch(page, /Custom 3D Printing Studio/, 'removes complex custom studio from customer shopping journey');
+  assert.match(page, /<Custom3DStudio client:load \/>/, 'renders interactive Custom 3D Printing Studio');
+  assert.match(page, /LADY JUSTICE/, 'features Lady Justice showcase');
+  assert.match(page, /\/product\/lady-justice\//, 'links directly to Lady Justice product page');
+  assert.match(page, /<IndustrialOrdersForm client:load \/>/, 'renders Industrial Orders inquiry form');
 });
 
 test('IndustrialOrdersForm contains all 6 required fields, conditional WhatsApp logic, and exact confirmation message', () => {

@@ -73,6 +73,7 @@ const HERO_STYLES = `
     line-height: 0;
     box-sizing: border-box;
     background: transparent;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.7);
   }
 
   .collection-hero-banner-img {

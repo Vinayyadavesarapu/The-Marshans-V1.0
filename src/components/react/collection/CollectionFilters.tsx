@@ -239,7 +239,7 @@ export default function CollectionFilters({
           align-items: center;
           justify-content: space-between;
           padding-bottom: 12px;
-          border-bottom: 1px solid #f4f4f5;
+          border-bottom: 1px solid rgba(20, 37, 26, 0.08);
         }
 
         .filters-title {
@@ -248,14 +248,14 @@ export default function CollectionFilters({
           font-weight: 800;
           letter-spacing: 0.12em;
           text-transform: uppercase;
-          color: #18181b;
+          color: var(--mh-forest-deep);
           display: flex;
           align-items: center;
           gap: 6px;
         }
 
         .filter-count-badge {
-          color: #0284c7;
+          color: var(--cc-indigo, #5946D2);
           font-weight: 700;
         }
 
@@ -277,7 +277,7 @@ export default function CollectionFilters({
         }
 
         .filter-accordion-group {
-          border-bottom: 1px solid #f4f4f5;
+          border-bottom: 1px solid rgba(20, 37, 26, 0.08);
           padding-bottom: 14px;
         }
 
@@ -335,26 +335,28 @@ export default function CollectionFilters({
         }
 
         .checkbox-custom {
-          width: 16px;
-          height: 16px;
-          background-color: #ffffff;
-          border: 1.5px solid #d4d4d8;
-          border-radius: 4px;
+          width: 18px;
+          height: 18px;
+          background: rgba(250, 247, 242, 0.9);
+          border: 1px solid rgba(20, 37, 26, 0.14);
+          box-shadow: var(--neo-inset);
+          border-radius: 6px;
           flex-shrink: 0;
-          transition: background-color 0.15s ease, border-color 0.15s ease;
+          transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
           position: relative;
         }
 
         .filter-checkbox:checked ~ .checkbox-custom {
-          background-color: #09090b;
-          border-color: #09090b;
+          background: var(--skeu-dark-bg);
+          border-color: var(--mh-forest-deep);
+          box-shadow: 0 3px 8px rgba(20, 37, 26, 0.24);
         }
 
         .filter-checkbox:checked ~ .checkbox-custom::after {
           content: '';
           position: absolute;
-          left: 5px;
-          top: 2px;
+          left: 6px;
+          top: 2.5px;
           width: 4px;
           height: 8px;
           border: solid white;
@@ -366,17 +368,17 @@ export default function CollectionFilters({
           font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
           font-size: 13px;
           font-weight: 500;
-          color: #3f3f46;
+          color: var(--mh-ink-body);
           flex: 1;
         }
 
         .filter-checkbox-label:hover .checkbox-text {
-          color: #09090b;
+          color: var(--mh-forest-deep);
         }
 
         .checkbox-count {
           font-size: 11px;
-          color: #a1a1aa;
+          color: var(--mh-ink-soft);
           font-weight: 600;
         }
 
@@ -391,13 +393,15 @@ export default function CollectionFilters({
           justify-content: space-between;
           font-size: 12px;
           font-weight: 700;
-          color: #18181b;
+          color: var(--mh-forest-deep);
         }
 
         .price-tag {
-          background: #f4f4f5;
-          padding: 4px 8px;
-          border-radius: 4px;
+          background: var(--glass-surface-strong);
+          border: var(--glass-rim);
+          box-shadow: var(--neo-shadow-sm);
+          padding: 4px 10px;
+          border-radius: 9999px;
         }
 
         .price-sep {
@@ -407,7 +411,7 @@ export default function CollectionFilters({
 
         .price-range-slider {
           width: 100%;
-          accent-color: #09090b;
+          accent-color: var(--mh-forest-deep);
           cursor: pointer;
         }
       `}</style>

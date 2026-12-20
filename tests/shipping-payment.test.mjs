@@ -96,28 +96,29 @@ test('3. CheckoutForm has "Zero Gateway Fee" completely removed', () => {
   assert.equal(content.includes('zero gateway fee'), false, 'Case-insensitive "zero gateway fee" must be absent');
   assert.equal(content.includes('Zero Gateway'), false, 'Any variant of Zero Gateway must be absent');
 
-  // Verify Instant UPI label is preserved cleanly
-  assert.match(content, /<strong>\s*Instant UPI\s*<\/strong>/, 'Instant UPI label must be present without fee claim');
+  // Verify consolidated Razorpay / UPI payment label is preserved without fee claim
+  assert.match(content, /<strong>\s*(Pay (?:Online|Securely) with Razorpay|Instant UPI)\s*<\/strong>/, 'Razorpay / Instant UPI label must be present without fee claim');
   assert.equal(content.includes('Google Pay, PhonePe, Paytm, BHIM'), true, 'UPI provider description must be preserved');
 });
 
-test('4. Standard Air Delivery is consistently labeled and computed across Shopping Bag and Checkout', () => {
+test('4. Checkout uses Shiprocket Quote + Shipping label without obsolete Standard Air Delivery ₹50 or Velocity', async () => {
+  installBrowser();
+  const { getCachedShippingPolicy } = await loadModule('src/lib/api/shipping.ts');
+  assert.equal(getCachedShippingPolicy().standardFee, 80, 'Default Store 2 shipping policy fallback must be ₹80 (not ₹50)');
+
   const cartViewPath = resolve('src/components/react/CartView.jsx');
   const cartContent = readFileSync(cartViewPath, 'utf8');
 
   const checkoutPath = resolve('src/components/react/CheckoutForm.jsx');
   const checkoutContent = readFileSync(checkoutPath, 'utf8');
 
-  // Both use "Standard Air Delivery"
-  assert.equal(cartContent.includes('Standard Air Delivery'), true, 'CartView must use "Standard Air Delivery"');
-  assert.equal(checkoutContent.includes('Standard Air Delivery'), true, 'CheckoutForm must use "Standard Air Delivery"');
+  assert.equal(cartContent.includes('Standard Air Delivery'), false, 'CartView must not use obsolete "Standard Air Delivery" label');
+  assert.equal(checkoutContent.includes('Standard Air Delivery'), false, 'CheckoutForm must not use obsolete "Standard Air Delivery" label');
+  assert.equal(checkoutContent.includes('Air Express Delivery'), false, 'Legacy "Air Express Delivery" must remain removed');
+  assert.equal(/velocity/i.test(checkoutContent), false, 'CheckoutForm must not reference Velocity');
 
-  // Checkout no longer uses legacy "Air Express Delivery"
-  assert.equal(checkoutContent.includes('Air Express Delivery'), false, 'Legacy "Air Express Delivery" should be replaced by "Standard Air Delivery"');
-
-  // Both consume dynamic shippingPolicy from API
   assert.match(cartContent, /getShippingPolicy/, 'CartView must fetch getShippingPolicy');
-  assert.match(checkoutContent, /getShippingPolicy/, 'CheckoutForm must fetch getShippingPolicy');
+  assert.match(checkoutContent, /fetchShiprocketQuote/, 'CheckoutForm must fetch backend-authoritative Shiprocket quote');
 
   // CartView does NOT unconditionally hardcode free shipping unlocked
   assert.match(cartContent, /shippingPolicy\.freeShippingEnabled && shippingPolicy\.freeShippingThreshold > 0/, 'CartView progress bar must be guarded by backend policy');

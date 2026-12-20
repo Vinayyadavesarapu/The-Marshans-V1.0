@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { addToCart } from '../../lib/api/cart';
+import CartToast from './CartToast';
 import type { Product, ProductColorOption, ProductSizeOption, ProductMaterial, ProductFinishingOption } from '../../lib/api/products';
 import { resolveImageUrl } from '../../lib/utils/media';
 
@@ -42,28 +43,10 @@ export default function ProductMasterView({ product }: ProductMasterViewProps) {
     product.finishing_options && product.finishing_options.length > 0 ? product.finishing_options[0] : null
   );
 
-  // 5. QUANTITY & CART FEEDBACK
+  // 5. AVAILABILITY & CART FEEDBACK (New additions default to quantity 1)
   const isOutOfStock = typeof product.stock === 'number' && product.stock <= 0;
-  const maxQty = typeof product.stock === 'number' && product.stock > 0 ? Math.min(10, product.stock) : 10;
-  const [quantity, setQuantity] = useState(isOutOfStock ? 0 : 1);
-  const [qtyFeedback, setQtyFeedback] = useState<string | null>(null);
-
-  const handleDecreaseQty = () => {
-    if (isOutOfStock) return;
-    setQuantity((prev) => Math.max(1, prev - 1));
-    setQtyFeedback(null);
-  };
-
-  const handleIncreaseQty = () => {
-    if (isOutOfStock) return;
-    if (quantity >= maxQty) {
-      setQtyFeedback(`Maximum limit of ${maxQty} units reached`);
-      setTimeout(() => setQtyFeedback(null), 3000);
-      return;
-    }
-    setQuantity((prev) => Math.min(maxQty, prev + 1));
-  };
   const [added, setAdded] = useState(false);
+  const [toastVisible, setToastVisible] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [activeTab, setActiveTab] = useState<'description' | 'specifications' | 'shipping'>('description');
 
@@ -136,18 +119,20 @@ export default function ProductMasterView({ product }: ProductMasterViewProps) {
 
   const currentPrice = Number(product.price) + colorModifier + sizeModifier + materialModifier + finishModifier;
 
-  // 8. ADD TO CART
+  // 8. ADD TO CART (Defaults new addition to quantity 1)
   const handleAddToCart = async () => {
-    if (isOutOfStock || quantity <= 0) return;
+    if (isOutOfStock) return;
     const res = await addToCart({
       productId: product.id,
       name: product.name,
       slug: product.slug,
       sku: product.sku,
       price: currentPrice,
-      quantity: quantity,
+      quantity: 1,
       imageUrl: selectedColor?.image_url || product.primary_image_url || rawImages[0]?.image_url || '/assets/placeholders/product-placeholder.svg',
       categoryName: product.category_name,
+      color: selectedColor?.name,
+      size: selectedSize?.name,
       material: selectedMaterial?.name,
       finishing: selectedFinish?.name,
       options: {
@@ -173,7 +158,9 @@ export default function ProductMasterView({ product }: ProductMasterViewProps) {
 
     if (res.success) {
       setAdded(true);
-      setTimeout(() => setAdded(false), 2400);
+      setToastVisible(false);
+      requestAnimationFrame(() => setToastVisible(true));
+      setTimeout(() => setAdded(false), 1800);
     }
   };
 
@@ -459,30 +446,14 @@ export default function ProductMasterView({ product }: ProductMasterViewProps) {
           </div>
         )}
 
-        {/* Purchase Action Row: Quantity + ADD TO CART */}
-        <div className="purchase-action-row">
-          <div className="stepper-box" role="group" aria-label="Quantity selector">
-            <button
-              type="button"
-              onClick={handleDecreaseQty}
-              disabled={isOutOfStock || quantity <= 1}
-              className="stepper-btn"
-              aria-label="Decrease quantity"
-            >
-              −
-            </button>
-            <span className="stepper-val" aria-live="polite">{quantity}</span>
-            <button
-              type="button"
-              onClick={handleIncreaseQty}
-              disabled={isOutOfStock || quantity >= maxQty}
-              className="stepper-btn"
-              aria-label="Increase quantity"
-            >
-              +
-            </button>
-          </div>
+        {/* Purchase Action Row: Direct Add to Shopping Bag (Quantity adjusts inside Shopping Bag) */}
+        <CartToast
+          visible={toastVisible}
+          message="Added to your bag"
+          onDismiss={() => setToastVisible(false)}
+        />
 
+        <div className="purchase-action-row">
           <button
             type="button"
             onClick={handleAddToCart}
@@ -491,31 +462,18 @@ export default function ProductMasterView({ product }: ProductMasterViewProps) {
           >
             {isOutOfStock ? (
               <span className="btn-inner">OUT OF STOCK</span>
-            ) : added ? (
-              <span className="btn-inner">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-                ADDED TO CART
-              </span>
             ) : (
               <span className="btn-inner">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <circle cx="9" cy="21" r="1" />
                   <circle cx="20" cy="21" r="1" />
                   <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
                 </svg>
-                ADD TO CART
+                ADD TO SHOPPING BAG
               </span>
             )}
           </button>
         </div>
-
-        {qtyFeedback && (
-          <div className="qty-feedback-banner" role="status" aria-live="polite">
-            {qtyFeedback}
-          </div>
-        )}
 
         {/* 4-Pillar Assurance Strip */}
         <div className="assurance-strip">
@@ -529,7 +487,7 @@ export default function ProductMasterView({ product }: ProductMasterViewProps) {
               </svg>
             </div>
             <span className="pillar-head">Standard Delivery</span>
-            <span className="pillar-sub">₹50 flat rate across India</span>
+            <span className="pillar-sub">₹80 prepaid shipping across India</span>
           </div>
 
           <div className="assurance-pillar">
@@ -651,7 +609,7 @@ export default function ProductMasterView({ product }: ProductMasterViewProps) {
             {activeTab === 'shipping' && (
               <div className="pane-shipping">
                 <h4>Standard Delivery</h4>
-                <p>Every piece is individually fabricated and hand-finished in our studio within 24 to 48 hours. Flat rate standard delivery of ₹50 across India.</p>
+                <p>Every piece is individually fabricated and hand-finished in our studio within 24 to 48 hours. Prepaid shipping is ₹80 across India (+₹40 for Cash on Delivery where eligible).</p>
                 <h4>7-Day Defect Guarantee</h4>
                 <p>Because each artifact is a custom collectible, we inspect every millimeter before departure. If your artifact arrives with any fabrication defect, we provide a 100% free immediate replacement within 7 days of delivery.</p>
               </div>
@@ -731,9 +689,9 @@ export default function ProductMasterView({ product }: ProductMasterViewProps) {
         .login-modal-backdrop {
           position: fixed;
           inset: 0;
-          background: rgba(0, 0, 0, 0.75);
-          backdrop-filter: blur(8px);
-          -webkit-backdrop-filter: blur(8px);
+          background: rgba(20, 37, 26, 0.42);
+          backdrop-filter: blur(10px);
+          -webkit-backdrop-filter: blur(10px);
           z-index: 9999;
           display: flex;
           align-items: center;
@@ -744,14 +702,16 @@ export default function ProductMasterView({ product }: ProductMasterViewProps) {
 
         .login-modal-card {
           position: relative;
-          background: #ffffff;
-          border: 1px solid rgba(0, 0, 0, 0.1);
-          border-radius: 8px;
+          background: var(--glass-surface-elevated);
+          backdrop-filter: var(--glass-blur-lg);
+          -webkit-backdrop-filter: var(--glass-blur-lg);
+          border: var(--glass-rim);
+          border-radius: 24px;
           padding: 36px 32px;
           max-width: 440px;
           width: 100%;
           text-align: center;
-          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+          box-shadow: var(--glass-shadow);
           animation: scaleUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
@@ -1091,6 +1051,19 @@ export default function ProductMasterView({ product }: ProductMasterViewProps) {
           flex-direction: column;
           width: 100%;
           box-sizing: border-box;
+          background: var(--glass-surface-card);
+          backdrop-filter: var(--glass-blur-md);
+          -webkit-backdrop-filter: var(--glass-blur-md);
+          border: var(--glass-rim);
+          border-radius: 26px;
+          padding: clamp(22px, 3vw, 34px);
+          box-shadow: var(--glass-shadow-card);
+        }
+
+        @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+          .product-details-column {
+            background: var(--glass-fallback-card);
+          }
         }
 
         .product-tag-row {
@@ -1099,8 +1072,9 @@ export default function ProductMasterView({ product }: ProductMasterViewProps) {
 
         .bestseller-pill {
           display: inline-block;
-          background-color: #ffe4e6;
-          color: #e11d48;
+          background: #C8E66B;
+          border: 1px solid rgba(23, 24, 32, 0.14);
+          color: #171820;
           font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
           font-size: 10.5px;
           font-weight: 800;
@@ -1114,7 +1088,7 @@ export default function ProductMasterView({ product }: ProductMasterViewProps) {
           font-family: var(--font-display, 'Bebas Neue', Impact, sans-serif);
           font-size: clamp(38px, 4.2vw, 56px);
           letter-spacing: 0.03em;
-          color: #09090b;
+          color: var(--cc-ink, #171820);
           line-height: 1;
           margin: 0 0 10px 0;
           text-transform: uppercase;
@@ -1124,7 +1098,7 @@ export default function ProductMasterView({ product }: ProductMasterViewProps) {
           font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
           font-size: 14.5px;
           line-height: 1.6;
-          color: #52525b;
+          color: var(--cc-text-muted, #545666);
           margin: 0 0 18px 0;
           max-width: 540px;
         }
@@ -1135,7 +1109,7 @@ export default function ProductMasterView({ product }: ProductMasterViewProps) {
           align-items: center;
           justify-content: space-between;
           padding-bottom: 18px;
-          border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+          border-bottom: 1px solid rgba(23, 24, 32, 0.08);
           margin-bottom: 20px;
           flex-wrap: wrap;
           gap: 12px;
@@ -1152,7 +1126,7 @@ export default function ProductMasterView({ product }: ProductMasterViewProps) {
           font-size: 30px;
           font-weight: 800;
           letter-spacing: -0.02em;
-          color: #09090b;
+          color: var(--cc-ink, #171820);
           line-height: 1;
         }
 
@@ -1265,34 +1239,37 @@ export default function ProductMasterView({ product }: ProductMasterViewProps) {
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          padding: 7px 18px;
+          padding: 8px 18px;
           border-radius: 9999px;
-          background: #f4f4f5;
-          border: 1.5px solid transparent;
+          background: var(--skeu-light-bg);
+          border: 1px solid var(--neo-border);
+          box-shadow: var(--neo-shadow-sm);
           font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
           font-size: 12.5px;
-          font-weight: 600;
-          color: #3f3f46;
+          font-weight: 700;
+          color: var(--mh-forest-deep);
           cursor: pointer;
-          transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+          transition: transform 0.16s ease, box-shadow 0.18s ease, background 0.18s ease, color 0.18s ease;
         }
 
-        .pill-btn:hover {
-          background: #e4e4e7;
-          color: #09090b;
+        .pill-btn:hover:not(.selected) {
+          box-shadow: var(--neo-shadow-md);
+          transform: translateY(-1px);
+          color: var(--mh-forest-deep);
         }
 
         .pill-btn.selected {
-          background: #ffffff;
-          border-color: #09090b;
-          color: #09090b;
-          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+          background: var(--skeu-dark-bg);
+          border-color: var(--mh-forest-deep);
+          color: var(--mh-ground-cream);
+          box-shadow: var(--skeu-dark-shadow);
         }
 
         .pill-price-mod {
           font-size: 11px;
-          color: #71717a;
-          font-weight: 500;
+          color: inherit;
+          opacity: 0.8;
+          font-weight: 600;
         }
 
         /* Purchase Action Row */
@@ -1303,67 +1280,13 @@ export default function ProductMasterView({ product }: ProductMasterViewProps) {
           margin-bottom: 24px;
         }
 
-        .qty-feedback-banner {
-          font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
-          font-size: 12px;
-          font-weight: 600;
-          color: #b45309;
-          background: #fffbeb;
-          border: 1px solid #fef3c7;
-          border-radius: 8px;
-          padding: 8px 12px;
-          margin-top: -12px;
-          margin-bottom: 20px;
-          text-align: center;
-        }
-
-        .stepper-box {
-          display: flex;
-          align-items: center;
-          border: 1px solid rgba(0, 0, 0, 0.12);
-          border-radius: 9999px;
-          height: 50px;
-          background: #ffffff;
-          padding: 0 6px;
-          flex-shrink: 0;
-        }
-
-        .stepper-btn {
-          background: none;
-          border: none;
-          width: 36px;
-          height: 36px;
-          border-radius: 50%;
-          font-size: 18px;
-          font-weight: 600;
-          color: #18181b;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          transition: background-color 0.15s ease;
-        }
-
-        .stepper-btn:hover {
-          background-color: #f4f4f5;
-        }
-
-        .stepper-val {
-          font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
-          font-weight: 700;
-          font-size: 15px;
-          min-width: 28px;
-          text-align: center;
-          color: #09090b;
-        }
-
         .btn-add-to-cart {
           flex: 1;
           height: 50px;
           border-radius: 9999px;
-          background: #09090b;
-          color: #ffffff;
-          border: none;
+          background: var(--cc-btn-primary-bg);
+          color: #FFFFFF;
+          border: 1px solid rgba(255, 255, 255, 0.2);
           font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
           font-size: 13.5px;
           font-weight: 800;
@@ -1374,7 +1297,7 @@ export default function ProductMasterView({ product }: ProductMasterViewProps) {
           align-items: center;
           justify-content: center;
           transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-          box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+          box-shadow: var(--cc-btn-primary-shadow);
         }
 
         .btn-add-to-cart:hover {
@@ -1397,9 +1320,11 @@ export default function ProductMasterView({ product }: ProductMasterViewProps) {
         .assurance-strip {
           display: grid;
           grid-template-columns: repeat(4, 1fr);
-          padding: 20px 0;
-          border-top: 1px solid rgba(0, 0, 0, 0.06);
-          border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+          padding: 16px 8px;
+          background: rgba(255, 255, 255, 0.56);
+          border: 1px solid rgba(255, 255, 255, 0.85);
+          border-radius: 16px;
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
           margin-bottom: 24px;
         }
 
@@ -1410,7 +1335,7 @@ export default function ProductMasterView({ product }: ProductMasterViewProps) {
           text-align: center;
           gap: 3px;
           padding: 0 8px;
-          border-right: 1px solid rgba(0, 0, 0, 0.06);
+          border-right: 1px solid rgba(20, 37, 26, 0.08);
         }
 
         .assurance-pillar:last-child {
@@ -1603,6 +1528,13 @@ export default function ProductMasterView({ product }: ProductMasterViewProps) {
         }
 
         @media (max-width: 768px) {
+          .product-details-column {
+            padding: 18px 16px;
+            border-radius: 20px;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+            background: rgba(250, 247, 242, 0.92);
+          }
           .marshans-master-gallery {
             flex-direction: column-reverse;
             gap: 14px;

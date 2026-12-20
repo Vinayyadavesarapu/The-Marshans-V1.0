@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
 export interface GalleryItem {
   id: string | number;
@@ -18,6 +18,7 @@ interface ProductGalleryProps {
   categoryName?: string;
   badge?: string | null;
   selectedColorImage?: string | null;
+  enableSwipe?: boolean;
 }
 
 export default function ProductGallery({
@@ -28,11 +29,22 @@ export default function ProductGallery({
   productName,
   categoryName,
   badge,
-  selectedColorImage
+  selectedColorImage,
+  enableSwipe = false
 }: ProductGalleryProps) {
   const [activeVariantKey, setActiveVariantKey] = useState<string>(initialVariant);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [swipeOffsetX, setSwipeOffsetX] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const swipeTrackRef = useRef<{
+    startX: number;
+    startY: number;
+    startTime: number;
+    lastX: number;
+    lockedAxis: 'x' | 'y' | null;
+  } | null>(null);
+  const thumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   // Synchronize with Custom Forge size/variant selection events
   useEffect(() => {
@@ -106,6 +118,98 @@ export default function ProductGallery({
     is_video: false
   };
 
+  // Sync active thumbnail into view when swiping on mobile
+  useEffect(() => {
+    if (!enableSwipe) return;
+    const activeThumb = thumbRefs.current[selectedIndex];
+    if (activeThumb && typeof activeThumb.scrollIntoView === 'function') {
+      activeThumb.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    }
+  }, [selectedIndex, enableSwipe]);
+
+  const canSwipe = enableSwipe && allMedia.length > 1;
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!canSwipe) return;
+    // Do not hijack multi-touch pinch zoom
+    if (e.touches.length !== 1) {
+      swipeTrackRef.current = null;
+      setIsDragging(false);
+      setSwipeOffsetX(0);
+      return;
+    }
+    const target = e.target as HTMLElement | null;
+    if (target && target.closest('button, video')) return;
+
+    const touch = e.touches[0];
+    swipeTrackRef.current = {
+      startX: touch.clientX,
+      startY: touch.clientY,
+      startTime: Date.now(),
+      lastX: touch.clientX,
+      lockedAxis: null
+    };
+    setSwipeOffsetX(0);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    const state = swipeTrackRef.current;
+    if (!canSwipe || !state) return;
+    if (e.touches.length !== 1) {
+      swipeTrackRef.current = null;
+      setIsDragging(false);
+      setSwipeOffsetX(0);
+      return;
+    }
+
+    const touch = e.touches[0];
+    const dx = touch.clientX - state.startX;
+    const dy = touch.clientY - state.startY;
+    state.lastX = touch.clientX;
+
+    if (!state.lockedAxis) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (Math.abs(dy) >= Math.abs(dx)) {
+        state.lockedAxis = 'y';
+        setIsDragging(false);
+        setSwipeOffsetX(0);
+        return;
+      }
+      if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+        state.lockedAxis = 'x';
+        setIsDragging(true);
+      } else {
+        return;
+      }
+    }
+
+    if (state.lockedAxis === 'x') {
+      const clamped = Math.max(-72, Math.min(72, dx * 0.45));
+      setSwipeOffsetX(clamped);
+    }
+  };
+
+  const finishSwipe = () => {
+    const state = swipeTrackRef.current;
+    swipeTrackRef.current = null;
+    setIsDragging(false);
+    setSwipeOffsetX(0);
+
+    if (!canSwipe || !state || state.lockedAxis !== 'x') return;
+    const dx = state.lastX - state.startX;
+    const elapsed = Date.now() - state.startTime;
+    const isIntentionalSwipe = Math.abs(dx) >= 40 || (Math.abs(dx) >= 24 && elapsed < 260);
+    if (!isIntentionalSwipe) return;
+
+    if (dx < 0) {
+      // Swipe left -> next image
+      setSelectedIndex((prev) => (prev + 1) % allMedia.length);
+    } else {
+      // Swipe right -> previous image
+      setSelectedIndex((prev) => (prev - 1 + allMedia.length) % allMedia.length);
+    }
+  };
+
   return (
     <div className="marshans-master-gallery">
       {/* LEFT: VERTICAL THUMBNAIL TRACK (DESKTOP) / HORIZONTAL (MOBILE) */}
@@ -114,6 +218,7 @@ export default function ProductGallery({
           {allMedia.map((item, idx) => (
             <button
               key={item.id || idx}
+              ref={(el) => { thumbRefs.current[idx] = el; }}
               type="button"
               role="tab"
               aria-selected={selectedIndex === idx}
@@ -135,8 +240,47 @@ export default function ProductGallery({
       )}
 
       {/* RIGHT/MAIN: PRIMARY DISPLAY STAGE */}
-      <div className="gallery-primary-stage">
-        {activeMedia.is_video && activeMedia.video_url ? (
+      <div
+        className={`gallery-primary-stage ${canSwipe ? 'has-swipe' : ''}`}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={finishSwipe}
+        onTouchCancel={finishSwipe}
+      >
+        {canSwipe ? (
+          <div
+            className="gallery-swipe-track"
+            style={{
+              transform: `translate3d(calc(-${selectedIndex * 100}% + ${swipeOffsetX}px), 0, 0)`,
+              transition: isDragging ? 'none' : 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)'
+            }}
+          >
+            {allMedia.map((item, idx) => (
+              <div key={item.id || idx} className="gallery-swipe-slide" aria-hidden={selectedIndex !== idx}>
+                {item.is_video && item.video_url ? (
+                  <div className="video-player-container">
+                    <video
+                      src={item.video_url}
+                      controls
+                      playsInline
+                      className="gallery-active-video"
+                    />
+                  </div>
+                ) : (
+                  <div className="image-viewport-wrapper">
+                    <img
+                      src={item.image_url}
+                      alt={`${productName} curated frame ${idx + 1}`}
+                      className="gallery-active-image"
+                      loading="eager"
+                      draggable={false}
+                    />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : activeMedia.is_video && activeMedia.video_url ? (
           <div className="video-player-container">
             <video
               src={activeMedia.video_url}
@@ -253,13 +397,13 @@ export default function ProductGallery({
         }
 
         .thumbnail-btn:hover {
-          border-color: rgba(20, 37, 26, 0.35);
+          border-color: rgba(89, 70, 210, 0.45);
           transform: translateY(-2px);
         }
 
         .thumbnail-btn.active {
-          border-color: #14251a;
-          box-shadow: 0 4px 12px rgba(20, 37, 26, 0.14);
+          border-color: #5946D2;
+          box-shadow: 0 4px 12px rgba(89, 70, 210, 0.18);
         }
 
         .thumb-img {
@@ -297,6 +441,30 @@ export default function ProductGallery({
           justify-content: center;
           border: 1px solid rgba(20, 37, 26, 0.08);
           box-shadow: 0 4px 20px rgba(20, 37, 26, 0.04);
+        }
+
+        .gallery-primary-stage.has-swipe {
+          touch-action: pan-y pinch-zoom;
+        }
+
+        .gallery-swipe-track {
+          display: flex;
+          width: 100%;
+          height: 100%;
+          will-change: transform;
+        }
+
+        .gallery-swipe-slide {
+          flex: 0 0 100%;
+          width: 100%;
+          min-width: 100%;
+          height: 100%;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .gallery-swipe-track {
+            transition: none !important;
+          }
         }
 
         .image-viewport-wrapper {
@@ -356,11 +524,12 @@ export default function ProductGallery({
           font-weight: 800;
           letter-spacing: 0.16em;
           text-transform: uppercase;
-          background: #ffffff;
-          color: #e11d48;
+          background: #C8E66B;
+          border: 1px solid rgba(23, 24, 32, 0.14);
+          color: #171820;
           padding: 6px 14px;
           border-radius: 9999px;
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+          box-shadow: 0 4px 12px rgba(23, 24, 32, 0.1);
         }
 
         .curated-category-tag {
@@ -369,12 +538,14 @@ export default function ProductGallery({
           font-weight: 800;
           letter-spacing: 0.16em;
           text-transform: uppercase;
-          background: rgba(255, 255, 255, 0.95);
-          backdrop-filter: blur(8px);
-          color: #09090b;
+          background: var(--glass-surface-strong);
+          backdrop-filter: var(--glass-blur-sm);
+          -webkit-backdrop-filter: var(--glass-blur-sm);
+          border: var(--glass-rim);
+          color: var(--mh-forest-deep);
           padding: 6px 14px;
           border-radius: 9999px;
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+          box-shadow: 0 4px 12px rgba(20, 37, 26, 0.08);
         }
 
         /* Expand Button */
@@ -385,31 +556,33 @@ export default function ProductGallery({
           width: 40px;
           height: 40px;
           border-radius: 50%;
-          background: rgba(255, 255, 255, 0.9);
-          backdrop-filter: blur(8px);
-          border: 1px solid rgba(0, 0, 0, 0.08);
-          color: #09090b;
+          background: var(--glass-surface-strong);
+          backdrop-filter: var(--glass-blur-sm);
+          -webkit-backdrop-filter: var(--glass-blur-sm);
+          border: var(--glass-rim);
+          color: var(--mh-forest-deep);
           cursor: pointer;
           display: flex;
           align-items: center;
           justify-content: center;
-          box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
-          transition: all 0.2s ease;
+          box-shadow: var(--neo-shadow-sm);
+          transition: transform 0.2s ease, box-shadow 0.2s ease;
           z-index: 2;
         }
 
         .stage-expand-btn:hover {
           background: #ffffff;
           transform: scale(1.08);
-          box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+          box-shadow: var(--neo-shadow-md);
         }
 
         /* Lightbox */
         .fullscreen-lightbox-backdrop {
           position: fixed;
           inset: 0;
-          background: rgba(9, 9, 11, 0.88);
-          backdrop-filter: blur(12px);
+          background: rgba(20, 37, 26, 0.86);
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
           z-index: 9999;
           display: flex;
           align-items: center;

@@ -54,8 +54,8 @@ export default function CartBadge() {
           position: absolute;
           top: 4px;
           right: 4px;
-          background-color: #111111;
-          color: #ffffff;
+          background-color: #5946D2;
+          color: #FFFFFF;
           font-size: 10px;
           font-weight: 800;
           font-family: var(--font-sans, -apple-system, sans-serif);

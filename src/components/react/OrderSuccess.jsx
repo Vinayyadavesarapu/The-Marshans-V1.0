@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { isCustomForgeOnly } from '../../config/launchMode';
 import { getCustomForgeOrderApi } from '../../lib/api/customForge';
 import { getOrderById } from '../../lib/api/orders';
+import { getMarshansCheckoutOrderConfirmation } from '../../lib/api/payments';
 import { onAuthStateChange } from '../../lib/firebase/client';
 
 export default function OrderSuccess() {
@@ -14,6 +15,7 @@ export default function OrderSuccess() {
     total: '',
     subtotal: 0,
     shippingAmount: 0,
+    codFeeAmount: 0,
     discountAmount: 0,
     couponCode: '',
     paymentMethod: '',
@@ -32,6 +34,10 @@ export default function OrderSuccess() {
     const orderRef = (params.get('orderNumber') || params.get('orderId') || '').trim();
     const queryPaymentId = (params.get('paymentId') || '').trim();
     const queryTotal = (params.get('total') || '').trim();
+    let guestToken = (params.get('guestToken') || '').trim();
+    if (!guestToken && orderRef && typeof window !== 'undefined' && window.sessionStorage) {
+      try { guestToken = window.sessionStorage.getItem(`marshans_guest_token_${orderRef}`) || ''; } catch {}
+    }
 
     if (!orderRef) {
       setLoading(false);
@@ -58,6 +64,43 @@ export default function OrderSuccess() {
     // Subscribe to auth state before making authenticated order verification call
     const unsub = onAuthStateChange(async (user) => {
       if (!user) {
+        if (guestToken) {
+          try {
+            const guestRes = await getMarshansCheckoutOrderConfirmation(orderRef, guestToken);
+            if (guestRes && guestRes.success && guestRes.data) {
+              const gOrder = guestRes.data;
+              const payStatus = String(gOrder.payment_status || '').toLowerCase();
+              const isCod = String(gOrder.payment_method || '').toUpperCase() === 'COD';
+              if (payStatus === 'paid' || (isCod && payStatus !== 'failed')) {
+                setOrderState({
+                  status: 'confirmed',
+                  orderNumber: gOrder.order_number || orderRef,
+                  paymentId: queryPaymentId || (isCod ? 'CASH_ON_DELIVERY' : 'VERIFIED_GATEWAY'),
+                  total: String(gOrder.total_price_rupees || queryTotal || 0),
+                  subtotal: gOrder.subtotal_rupees || 0,
+                  shippingAmount: gOrder.shipping_charge_rupees || 0,
+                  codFeeAmount: gOrder.cod_fee_rupees || 0,
+                  discountAmount: gOrder.discount_rupees || 0,
+                  couponCode: gOrder.coupon_code || '',
+                  paymentMethod: isCod ? 'Cash on Delivery (COD)' : (gOrder.payment_method || 'Online Payment (Razorpay)'),
+                  paymentStatus: isCod && payStatus !== 'paid' ? 'PAY ON DELIVERY' : 'PAID',
+                  customer: {
+                    name: gOrder.customer_name || gOrder.shipping_address?.name || 'Customer',
+                    email: gOrder.customer_email || '',
+                    phone: gOrder.customer_phone || gOrder.shipping_address?.phone || ''
+                  },
+                  shippingAddress: gOrder.shipping_address || null,
+                  createdAt: gOrder.created_at || new Date().toISOString(),
+                  items: gOrder.items || [],
+                  message: ''
+                });
+                setLoading(false);
+                return;
+              }
+            }
+          } catch {}
+        }
+
         setLoading(false);
         setOrderState({
           status: 'unauthorized',
@@ -90,6 +133,7 @@ export default function OrderSuccess() {
             const payStatus = String(order.payment_status || '').toLowerCase();
             const subtotal = order.subtotal_rupees || (Number(order.subtotal) / 100) || 0;
             const shipping = order.shipping_charge_rupees || (Number(order.shipping_charge) / 100) || 0;
+            const codFeeVal = order.cod_fee_rupees || (Number(order.cod_fee) / 100) || 0;
             const total = String(order.total_price_rupees || (Number(order.total_price) / 100) || queryTotal || 0);
             const address = typeof order.shipping_address === 'string'
               ? JSON.parse(order.shipping_address)
@@ -116,18 +160,20 @@ export default function OrderSuccess() {
               )
             }));
 
-            if (payStatus === 'paid') {
+            const isCfCod = String(order.payment_method || '').toUpperCase() === 'COD';
+            if (payStatus === 'paid' || (isCfCod && payStatus !== 'failed')) {
               setOrderState({
                 status: 'confirmed',
                 orderNumber: order.order_number || orderRef,
-                paymentId: queryPaymentId || order.gateway_order_id || 'VERIFIED_GATEWAY',
+                paymentId: queryPaymentId || order.gateway_order_id || (isCfCod ? 'CASH_ON_DELIVERY' : 'VERIFIED_GATEWAY'),
                 total,
                 subtotal,
                 shippingAmount: shipping,
-                discountAmount: 0,
+                codFeeAmount: isCfCod ? codFeeVal : 0,
+                discountAmount: order.discount_total_rupees || (Number(order.discount_total) / 100) || 0,
                 couponCode: order.coupon_code || '',
-                paymentMethod: order.payment_method || 'Online Payment (Razorpay)',
-                paymentStatus: 'PAID',
+                paymentMethod: isCfCod ? 'Cash on Delivery (COD)' : (order.payment_method || 'Online Payment (Razorpay)'),
+                paymentStatus: isCfCod && payStatus !== 'paid' ? 'PAY ON DELIVERY' : 'PAID',
                 customer: {
                   name: order.customer_name || address?.name || user.displayName || 'Marshan Collector',
                   email: order.customer_email || address?.email || user.email || '',
@@ -146,7 +192,8 @@ export default function OrderSuccess() {
                 total,
                 subtotal,
                 shippingAmount: shipping,
-                discountAmount: 0,
+                codFeeAmount: isCfCod ? codFeeVal : 0,
+                discountAmount: order.discount_total_rupees || (Number(order.discount_total) / 100) || 0,
                 couponCode: '',
                 paymentMethod: order.payment_method || '',
                 paymentStatus: 'FAILED',
@@ -164,7 +211,8 @@ export default function OrderSuccess() {
                 total,
                 subtotal,
                 shippingAmount: shipping,
-                discountAmount: 0,
+                codFeeAmount: isCfCod ? codFeeVal : 0,
+                discountAmount: order.discount_total_rupees || (Number(order.discount_total) / 100) || 0,
                 couponCode: '',
                 paymentMethod: order.payment_method || '',
                 paymentStatus: 'AWAITING PAYMENT',
@@ -217,18 +265,20 @@ export default function OrderSuccess() {
               material_charge: it.material_charge
             }));
 
-            if (payStatus === 'paid') {
+            const isRetailCod = String(retailOrder.payment_method || retailOrder.paymentMethod || '').toUpperCase() === 'COD';
+            if (payStatus === 'paid' || (isRetailCod && payStatus !== 'failed')) {
               setOrderState({
                 status: 'confirmed',
                 orderNumber: retailOrder.order_number || retailOrder.orderNumber || orderRef,
-                paymentId: queryPaymentId || retailOrder.paymentId || 'VERIFIED_GATEWAY',
+                paymentId: queryPaymentId || retailOrder.paymentId || (isRetailCod ? 'CASH_ON_DELIVERY' : 'VERIFIED_GATEWAY'),
                 total: String(retailOrder.total_amount || retailOrder.total || queryTotal),
                 subtotal: retailOrder.subtotal || 0,
                 shippingAmount: retailOrder.shipping_amount ?? retailOrder.shippingAmount ?? 0,
+                codFeeAmount: isRetailCod ? (retailOrder.cod_fee_amount ?? 0) : 0,
                 discountAmount: retailOrder.discount_amount ?? retailOrder.discountAmount ?? 0,
                 couponCode: retailOrder.coupon_code || '',
-                paymentMethod: retailOrder.payment_method || retailOrder.paymentMethod || 'Online Payment (Razorpay)',
-                paymentStatus: 'PAID',
+                paymentMethod: isRetailCod ? 'Cash on Delivery (COD)' : (retailOrder.payment_method || retailOrder.paymentMethod || 'Online Payment (Razorpay)'),
+                paymentStatus: isRetailCod && payStatus !== 'paid' ? 'PAY ON DELIVERY' : 'PAID',
                 customer: {
                   name: retailOrder.shipping_address?.name || retailOrder.customer_name || user.displayName || 'Marshan Collector',
                   email: retailOrder.customer_email || user.email || '',
@@ -565,7 +615,7 @@ export default function OrderSuccess() {
                 {orderState.shippingAddress.city}, {orderState.shippingAddress.state} — {orderState.shippingAddress.postal_code || orderState.shippingAddress.postalCode || orderState.shippingAddress.pincode}
                 {orderState.shippingAddress.country ? `, ${orderState.shippingAddress.country}` : ', India'}
               </p>
-              <span className="carrier-badge">✈️ Velocity Air Express (48-72h Priority Dispatch)</span>
+              <span className="carrier-badge">🚚 Shiprocket Tracked Courier Dispatch</span>
             </div>
           )}
         </div>
@@ -650,11 +700,17 @@ export default function OrderSuccess() {
             </div>
           )}
           <div className="cost-row">
-            <span>Standard Air Delivery (Store 2 Flat)</span>
+            <span>Shipping</span>
             <span>₹{Number(orderState.shippingAmount).toLocaleString('en-IN')}</span>
           </div>
+          {orderState.codFeeAmount > 0 && (
+            <div className="cost-row">
+              <span>COD Fee</span>
+              <span>₹{Number(orderState.codFeeAmount).toLocaleString('en-IN')}</span>
+            </div>
+          )}
           <div className="cost-row grand-total-row">
-            <strong>Total Amount Paid</strong>
+            <strong>{String(orderState.paymentStatus || '').toUpperCase() === 'PAY ON DELIVERY' ? 'Total Amount Payable (COD)' : 'Total Amount Paid'}</strong>
             <strong className="grand-total">₹{Number(orderState.total).toLocaleString('en-IN')}</strong>
           </div>
         </div>

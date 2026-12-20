@@ -9,10 +9,10 @@ import CartView from '../components/react/CartView.jsx';
   noindex={true}
 >
   <div class="cart-page-wrapper">
-    <div class="container section-padding" style="padding-top: 48px;">
+    <div class="container section-padding cart-page-container">
       <div class="cart-header-row">
-        <span class="section-subtitle">YOUR VAULT</span>
-        <h1 class="section-title">SHOPPING BAG</h1>
+        <span class="cart-eyebrow">YOUR COLLECTOR VAULT</span>
+        <h1 class="cart-page-title">SHOPPING BAG</h1>
       </div>
 
       <CartView client:load />
@@ -22,11 +22,52 @@ import CartView from '../components/react/CartView.jsx';
 
 <style>
   .cart-page-wrapper {
-    background-color: #fafafa;
-    min-height: 80vh;
+    background:
+      radial-gradient(65% 45% at 15% 0%, rgba(200, 230, 107, 0.14), transparent 65%),
+      radial-gradient(55% 45% at 90% 10%, rgba(89, 70, 210, 0.08), transparent 65%),
+      #F4F0E8;
+    min-height: 82vh;
+  }
+
+  .cart-page-container {
+    padding-top: 44px;
+    padding-bottom: 96px;
   }
 
   .cart-header-row {
-    margin-bottom: 36px;
+    margin-bottom: 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .cart-eyebrow {
+    font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #5946D2;
+  }
+
+  .cart-page-title {
+    margin: 0;
+    font-family: var(--font-display, 'Bebas Neue', sans-serif);
+    font-size: clamp(2.5rem, 4.5vw, 3.5rem);
+    font-weight: 400;
+    letter-spacing: 0.03em;
+    line-height: 0.96;
+    color: #171820;
+  }
+
+  @media (max-width: 768px) {
+    .cart-page-container {
+      padding-top: 24px;
+      padding-bottom: 120px;
+    }
+
+    .cart-header-row {
+      margin-bottom: 20px;
+    }
   }
 </style>

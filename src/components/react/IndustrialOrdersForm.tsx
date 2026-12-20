@@ -198,7 +198,7 @@ export default function IndustrialOrdersForm() {
                   value={formData.fullName}
                   onChange={handleInputChange}
                   className={`industrial-input ${errors.fullName ? 'is-invalid' : ''}`}
-                  placeholder="e.g. Johnathan Vance"
+                  placeholder="Rahul"
                   aria-required="true"
                   aria-invalid={!!errors.fullName}
                   aria-describedby={errors.fullName ? 'err-fullName' : undefined}
@@ -248,7 +248,7 @@ export default function IndustrialOrdersForm() {
                   value={formData.phoneNumber}
                   onChange={handleInputChange}
                   className={`industrial-input ${errors.phoneNumber ? 'is-invalid' : ''}`}
-                  placeholder="+91 98765 43210"
+                  placeholder="12345678"
                   aria-required="true"
                   aria-invalid={!!errors.phoneNumber}
                   aria-describedby={errors.phoneNumber ? 'err-phoneNumber' : undefined}
@@ -273,7 +273,7 @@ export default function IndustrialOrdersForm() {
                   value={formData.emailAddress}
                   onChange={handleInputChange}
                   className={`industrial-input ${errors.emailAddress ? 'is-invalid' : ''}`}
-                  placeholder="name@company.com"
+                  placeholder="rahul@gmail.com"
                   aria-required="true"
                   aria-invalid={!!errors.emailAddress}
                   aria-describedby={errors.emailAddress ? 'err-emailAddress' : undefined}
@@ -338,7 +338,7 @@ export default function IndustrialOrdersForm() {
                     value={formData.whatsAppNumber || ''}
                     onChange={handleInputChange}
                     className={`industrial-input ${errors.whatsAppNumber ? 'is-invalid' : ''}`}
-                    placeholder="+91 98765 43210 (WhatsApp)"
+                    placeholder="12345678"
                     aria-required="true"
                     aria-invalid={!!errors.whatsAppNumber}
                     aria-describedby={errors.whatsAppNumber ? 'err-whatsAppNumber' : undefined}
@@ -420,8 +420,11 @@ export default function IndustrialOrdersForm() {
 
       <style>{`
         .industrial-orders-section {
+          position: relative;
           width: 100%;
-          background: #faf7f2;
+          background:
+            radial-gradient(60% 50% at 50% 0%, rgba(47, 107, 69, 0.05), transparent 72%),
+            transparent;
           border-top: 1px solid rgba(20, 37, 26, 0.08);
           border-bottom: 1px solid rgba(20, 37, 26, 0.08);
           padding: clamp(3.5rem, 6vw, 5.5rem) 0;
@@ -442,17 +445,18 @@ export default function IndustrialOrdersForm() {
         }
 
         .industrial-badge {
-          display: inline-block;
+          display: inline-flex;
+          align-items: center;
           font-size: 11px;
           font-weight: 800;
           letter-spacing: 0.16em;
           text-transform: uppercase;
-          color: #705e4d;
-          background: rgba(140, 109, 59, 0.1);
-          padding: 4px 12px;
+          color: #FFFFFF;
+          background: #5946D2;
+          padding: 5px 14px;
           border-radius: 9999px;
           margin-bottom: 0.75rem;
-          border: 1px solid rgba(140, 109, 59, 0.18);
+          box-shadow: 0 6px 16px -4px rgba(89, 70, 210, 0.35);
         }
 
         .industrial-title {
@@ -460,7 +464,7 @@ export default function IndustrialOrdersForm() {
           font-size: clamp(26px, 3.5vw, 40px);
           font-weight: 850;
           letter-spacing: -0.025em;
-          color: #14251a;
+          color: #171820;
           text-transform: uppercase;
         }
 
@@ -469,7 +473,7 @@ export default function IndustrialOrdersForm() {
           max-width: 620px;
           font-size: clamp(14px, 1.2vw, 16px);
           line-height: 1.6;
-          color: #556358;
+          color: #545666;
         }
 
         .industrial-form {
@@ -503,7 +507,7 @@ export default function IndustrialOrdersForm() {
         .industrial-label {
           font-size: 13px;
           font-weight: 700;
-          color: #14251a;
+          color: #171820;
           letter-spacing: -0.01em;
         }
 
@@ -516,12 +520,13 @@ export default function IndustrialOrdersForm() {
         .industrial-textarea {
           width: 100%;
           padding: 12px 14px;
-          background: #faf9f7;
-          border: 1px solid #d4d4d8;
-          border-radius: 8px;
+          background: rgba(244, 240, 232, 0.72);
+          border: 1px solid #D8D1C6;
+          box-shadow: var(--neo-inset);
+          border-radius: 14px;
           font-family: inherit;
           font-size: 14px;
-          color: #18181b;
+          color: var(--cc-ink, #171820);
           box-sizing: border-box;
           transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
         }
@@ -530,8 +535,8 @@ export default function IndustrialOrdersForm() {
         .industrial-textarea:focus {
           outline: none;
           background: #ffffff;
-          border-color: #14251a;
-          box-shadow: 0 0 0 3px rgba(20, 37, 26, 0.08);
+          border-color: var(--cc-indigo, #5946D2);
+          box-shadow: 0 0 0 3px rgba(89, 70, 210, 0.16), var(--neo-shadow-sm);
         }
 
         .industrial-input.is-invalid,
@@ -556,9 +561,10 @@ export default function IndustrialOrdersForm() {
         .industrial-whatsapp-block {
           margin-bottom: 1.5rem;
           padding: 1.25rem;
-          background: #faf8f5;
-          border: 1px solid rgba(20, 37, 26, 0.07);
-          border-radius: 10px;
+          background: rgba(255, 255, 255, 0.56);
+          border: 1px solid rgba(255, 255, 255, 0.88);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+          border-radius: 18px;
         }
 
         .industrial-fieldset {
@@ -570,7 +576,7 @@ export default function IndustrialOrdersForm() {
         .industrial-legend {
           font-size: 13px;
           font-weight: 700;
-          color: #14251a;
+          color: #171820;
           margin-bottom: 10px;
           display: block;
         }
@@ -599,19 +605,19 @@ export default function IndustrialOrdersForm() {
         .industrial-radio-chip input[type="radio"] {
           margin: 0;
           cursor: pointer;
-          accent-color: #14251a;
+          accent-color: #5946D2;
         }
 
         .industrial-radio-chip.is-checked {
-          border-color: #14251a;
-          background: #14251a;
-          color: #f6eee4;
+          border-color: #171820;
+          background: #171820;
+          color: #F4F0E8;
         }
 
         .industrial-conditional-field {
           margin-top: 1rem;
           padding-top: 1rem;
-          border-top: 1px dashed rgba(20, 37, 26, 0.1);
+          border-top: 1px dashed #D8D1C6;
           animation: industrialFadeDown 0.25s ease-out;
         }
 
@@ -653,25 +659,25 @@ export default function IndustrialOrdersForm() {
           gap: 10px;
           padding: 15px 36px;
           border-radius: 9999px;
-          background: #14251a;
-          color: #f6eee4;
+          background: #5946D2;
+          color: #FFFFFF;
           font-family: inherit;
           font-size: 13px;
           font-weight: 800;
           letter-spacing: 0.12em;
           text-transform: uppercase;
-          border: 1px solid #14251a;
+          border: 1px solid #5946D2;
           cursor: pointer;
           transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-          box-shadow: 0 4px 14px rgba(20, 37, 26, 0.16);
+          box-shadow: 0 10px 24px -10px rgba(89, 70, 210, 0.45);
         }
 
         .industrial-submit-btn:hover:not(:disabled) {
-          background: #233e2d;
-          border-color: #233e2d;
+          background: #4332b8;
+          border-color: #4332b8;
           color: #ffffff;
           transform: translateY(-1px);
-          box-shadow: 0 8px 20px rgba(20, 37, 26, 0.24);
+          box-shadow: 0 14px 28px -10px rgba(89, 70, 210, 0.55);
         }
 
         .industrial-submit-btn:disabled {
@@ -682,8 +688,8 @@ export default function IndustrialOrdersForm() {
         .industrial-spinner {
           width: 14px;
           height: 14px;
-          border: 2px solid rgba(246, 238, 228, 0.3);
-          border-top-color: #f6eee4;
+          border: 2px solid rgba(255, 255, 255, 0.3);
+          border-top-color: #FFFFFF;
           border-radius: 50%;
           animation: industrialSpin 0.7s linear infinite;
         }

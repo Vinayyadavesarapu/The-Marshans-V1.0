@@ -27,9 +27,16 @@ export default function SearchModal() {
     async function load() {
       try {
         const res = await fetchProducts({ limit: 50 });
-        setProducts(res.products || []);
+        const retailProducts = res.products || [];
+        const existingSlugs = new Set(retailProducts.map((p) => p.slug));
+        const merged = [
+          ...retailProducts,
+          ...CUSTOM_FORGE_SEARCH_PRODUCTS.filter((p) => !existingSlugs.has(p.slug))
+        ];
+        setProducts(merged);
       } catch (err) {
         console.error('Failed to load products for search', err);
+        setProducts(CUSTOM_FORGE_SEARCH_PRODUCTS);
       }
     }
     load();
@@ -198,8 +205,9 @@ export default function SearchModal() {
         .search-backdrop {
           position: fixed;
           inset: 0;
-          background-color: rgba(0, 0, 0, 0.5);
-          backdrop-filter: blur(8px);
+          background-color: rgba(244, 240, 232, 0.16);
+          backdrop-filter: blur(4px);
+          -webkit-backdrop-filter: blur(4px);
           z-index: 1000;
           display: flex;
           align-items: flex-start;
@@ -208,14 +216,24 @@ export default function SearchModal() {
           animation: fadeIn 0.15s ease;
         }
 
+        @media (max-width: 768px) {
+          .search-backdrop {
+            background-color: rgba(23, 24, 32, 0.48);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+          }
+        }
+
         .search-modal {
-          background-color: #ffffff;
-          border-radius: 16px;
+          background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 240, 232, 0.92) 100%);
+          backdrop-filter: blur(22px) saturate(165%);
+          -webkit-backdrop-filter: blur(22px) saturate(165%);
+          border-radius: 22px;
           width: 100%;
           max-width: 640px;
-          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+          box-shadow: 0 25px 50px -12px rgba(23, 24, 32, 0.28);
           overflow: hidden;
-          border: 1px solid rgba(0, 0, 0, 0.08);
+          border: 1px solid rgba(216, 209, 198, 0.85);
           animation: slideDown 0.2s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
@@ -224,7 +242,7 @@ export default function SearchModal() {
           align-items: center;
           gap: 12px;
           padding: 16px 20px;
-          border-bottom: 1px solid #f4f4f5;
+          border-bottom: 1px solid rgba(23, 24, 32, 0.08);
         }
 
         .search-input {
@@ -233,7 +251,7 @@ export default function SearchModal() {
           outline: none;
           font-family: var(--font-sans, -apple-system, sans-serif);
           font-size: 16px;
-          color: #18181b;
+          color: #171820;
           background: transparent;
         }
 
@@ -241,11 +259,11 @@ export default function SearchModal() {
           font-family: var(--font-sans, -apple-system, sans-serif);
           font-size: 11px;
           font-weight: 700;
-          color: #71717a;
-          background: #f4f4f5;
-          border: none;
-          border-radius: 6px;
-          padding: 4px 8px;
+          color: #545666;
+          background: #F4F0E8;
+          border: 1px solid #D8D1C6;
+          border-radius: 8px;
+          padding: 5px 9px;
           cursor: pointer;
         }
 
@@ -258,10 +276,10 @@ export default function SearchModal() {
         .search-section-label {
           display: block;
           font-size: 11px;
-          font-weight: 700;
+          font-weight: 800;
           letter-spacing: 0.12em;
           text-transform: uppercase;
-          color: #a1a1aa;
+          color: #545666;
           margin-bottom: 12px;
         }
 
@@ -272,20 +290,21 @@ export default function SearchModal() {
         }
 
         .search-chip {
-          background: #f4f4f5;
-          border: 1px solid transparent;
+          background: #FFFFFF;
+          border: 1px solid #D8D1C6;
           border-radius: 9999px;
           padding: 6px 14px;
           font-size: 13px;
-          font-weight: 500;
-          color: #3f3f46;
+          font-weight: 600;
+          color: #171820;
           cursor: pointer;
           transition: all 0.15s ease;
         }
 
         .search-chip:hover {
-          background: #e4e4e7;
-          color: #111111;
+          background: #5946D2;
+          border-color: #5946D2;
+          color: #FFFFFF;
         }
 
         .search-results-list {
@@ -299,20 +318,21 @@ export default function SearchModal() {
           align-items: center;
           gap: 14px;
           padding: 10px;
-          border-radius: 10px;
+          border-radius: 12px;
           transition: background-color 0.15s ease;
         }
 
         .search-result-item:hover {
-          background-color: #f8fafc;
+          background-color: rgba(89, 70, 210, 0.08);
         }
 
         .search-result-img {
           width: 52px;
           height: 52px;
-          border-radius: 8px;
+          border-radius: 10px;
           object-fit: cover;
-          background-color: #f1f5f9;
+          background-color: #FFFFFF;
+          border: 1px solid rgba(216, 209, 198, 0.6);
         }
 
         .search-result-info {
@@ -323,23 +343,23 @@ export default function SearchModal() {
 
         .search-result-category {
           font-size: 10px;
-          font-weight: 700;
+          font-weight: 800;
           letter-spacing: 0.1em;
           text-transform: uppercase;
-          color: #94a3b8;
+          color: #5946D2;
         }
 
         .search-result-title {
           font-family: var(--font-sans, -apple-system, sans-serif);
           font-size: 14px;
-          font-weight: 600;
-          color: #09090b;
+          font-weight: 700;
+          color: #171820;
         }
 
         .search-result-price {
           font-size: 13px;
-          font-weight: 700;
-          color: #111111;
+          font-weight: 800;
+          color: #171820;
           margin-top: 2px;
         }
 

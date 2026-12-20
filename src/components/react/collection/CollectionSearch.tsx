@@ -85,23 +85,25 @@ export default function CollectionSearch({
 
         .collection-search-input {
           width: 100%;
-          height: 42px;
+          height: 44px;
           padding: 0 36px 0 36px;
           font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
           font-size: 13.5px;
           font-weight: 500;
-          color: #18181b;
-          background: #ffffff;
-          border: 1px solid #e4e4e7;
-          border-radius: 8px;
+          color: var(--mh-forest-deep);
+          background: rgba(250, 247, 242, 0.86);
+          border: 1px solid rgba(20, 37, 26, 0.1);
+          box-shadow: var(--neo-inset);
+          border-radius: 14px;
           outline: none;
-          transition: border-color 0.15s ease, box-shadow 0.15s ease;
+          transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
           box-sizing: border-box;
         }
 
         .collection-search-input:focus {
-          border-color: #09090b;
-          box-shadow: 0 0 0 2px rgba(9, 9, 11, 0.08);
+          background: #ffffff;
+          border-color: var(--mh-forest-emerald);
+          box-shadow: 0 0 0 3px rgba(47, 107, 69, 0.16), var(--neo-shadow-sm);
         }
 
         .collection-search-input::placeholder {

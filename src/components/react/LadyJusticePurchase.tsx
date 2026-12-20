@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import CartToast from './CartToast';
 import {
   LADY_JUSTICE_VARIANTS,
   type CustomForgeSizeVariant,
@@ -7,7 +8,13 @@ import {
   LADY_JUSTICE_CUSTOMIZATION_PRICING,
   getLiveLadyJusticeVariants
 } from '../../lib/api/customForge';
-import { addCustomForgeToCart, type CartItem } from '../../lib/api/cart';
+import {
+  addCustomForgeToCart,
+  findCustomForgeCartItem,
+  getLocalCart,
+  updateCartQuantity,
+  type CartItem
+} from '../../lib/api/cart';
 
 /**
  * Customer-facing measurement display formatter
@@ -35,9 +42,20 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
   const [secondCustomName, setSecondCustomName] = useState<string>('');
   const [secondCustomDesignation, setSecondCustomDesignation] = useState<string>('');
   const [nameplateMaterial, setNameplateMaterial] = useState<'Vinyl' | 'Plastic' | 'MDF'>('Vinyl');
-  const [quantity, setQuantity] = useState<number>(1);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
-  const [showAddedConfirmation, setShowAddedConfirmation] = useState<boolean>(false);
+  const [toastVisible, setToastVisible] = useState<boolean>(false);
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+
+  // Synchronize live cart items so the action control switches smoothly between Add to Bag and [−] [qty] [+]
+  useEffect(() => {
+    setCartItems(getLocalCart());
+    const handleCartUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<{ items?: CartItem[] }>)?.detail;
+      setCartItems(Array.isArray(detail?.items) ? detail.items : getLocalCart());
+    };
+    window.addEventListener('marshans:cart-updated', handleCartUpdated);
+    return () => window.removeEventListener('marshans:cart-updated', handleCartUpdated);
+  }, []);
 
   // Synchronize initial variant with the master product gallery on mount
   useEffect(() => {
@@ -98,7 +116,7 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
       setSecondCustomDesignation('');
     }
     setValidationErrors({});
-    setShowAddedConfirmation(false);
+    setToastVisible(false);
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('marshans:cf-variant-changed', {
@@ -121,50 +139,34 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
       setSecondCustomDesignation('');
     }
     setValidationErrors({});
-    setShowAddedConfirmation(false);
+    setToastVisible(false);
   };
 
-  // Live Authoritative Customization Pricing Calculation
+  // Live Authoritative Customization Pricing Calculation (new additions default to quantity 1)
   const isCustomActive = customModeEnabled && selectedVariant.customModeAllowed;
   const priceMetrics = calculateLadyJusticePrice(
     selectedVariant.price,
     isCustomActive,
     isCustomActive ? nameplateMaterial : 'Vinyl',
-    quantity
+    1
   );
-  const { nameplateCharge, materialCharge, unitPrice, totalPrice } = priceMetrics;
+  const { materialCharge, unitPrice, totalPrice } = priceMetrics;
 
-  // Handle Add to Cart
-  const handleAddToCart = async () => {
+  const buildConfiguredCartItem = (): CartItem => {
     const isCustom = customModeEnabled && selectedVariant.customModeAllowed;
     const effectiveMaterial: 'Vinyl' | 'Plastic' | 'MDF' = isCustom ? nameplateMaterial : 'Vinyl';
-    const val = validateCustomForgeCustomization(selectedVariant, isCustom, {
-      name: customName,
-      designation: customDesignation,
-      second_name: secondPersonEnabled ? secondCustomName : undefined,
-      second_designation: secondPersonEnabled ? secondCustomDesignation : undefined,
-      material: effectiveMaterial
-    });
-
-    if (!val.valid) {
-      setValidationErrors(val.errors);
-      return;
-    }
-
-    setValidationErrors({});
-
     const variantImageUrl = selectedVariant.id === 'cf-lj-6in'
       ? '/assets/products/custom-forge/6 inches front.png'
       : '/assets/products/custom-forge/name plate front.png';
 
-    const cartItem: CartItem = {
+    return {
       id: `cf-lady-justice-${selectedVariant.id}-${Date.now()}`,
       productId: selectedVariant.backendVariantId,
       name: `Lady Justice Statue (${formatDisplaySize(selectedVariant.sizeLabel)})`,
       slug: 'lady-justice',
       sku: selectedVariant.sku || (selectedVariant.id === 'cf-lj-6in' ? 'MRSH-CF-LJ-6IN' : selectedVariant.id === 'cf-lj-1.5ft' ? 'MRSH-CF-LJ-1.5FT' : selectedVariant.id === 'cf-lj-1ft' ? 'MRSH-CF-LJ-1FT' : 'MRSH-CF-LJ-2FT'),
       price: unitPrice,
-      quantity,
+      quantity: 1,
       imageUrl: variantImageUrl,
       categoryName: 'Statues',
       material: isCustom
@@ -190,49 +192,50 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
         customization_charge: materialCharge
       }
     };
+  };
 
-    await addCustomForgeToCart(cartItem);
-    setShowAddedConfirmation(true);
+  const matchingCartItem = findCustomForgeCartItem(buildConfiguredCartItem(), cartItems);
+
+  // Handle Add to Cart
+  const handleAddToCart = async () => {
+    const isCustom = customModeEnabled && selectedVariant.customModeAllowed;
+    const effectiveMaterial: 'Vinyl' | 'Plastic' | 'MDF' = isCustom ? nameplateMaterial : 'Vinyl';
+    const val = validateCustomForgeCustomization(selectedVariant, isCustom, {
+      name: customName,
+      designation: customDesignation,
+      second_name: secondPersonEnabled ? secondCustomName : undefined,
+      second_designation: secondPersonEnabled ? secondCustomDesignation : undefined,
+      material: effectiveMaterial
+    });
+
+    if (!val.valid) {
+      setValidationErrors(val.errors);
+      return;
+    }
+
+    setValidationErrors({});
+    await addCustomForgeToCart(buildConfiguredCartItem());
+    setToastVisible(false);
+    requestAnimationFrame(() => setToastVisible(true));
+  };
+
+  const handleDecrementInBag = async () => {
+    if (!matchingCartItem) return;
+    await updateCartQuantity(matchingCartItem.id, -1, matchingCartItem.quantity);
+  };
+
+  const handleIncrementInBag = async () => {
+    if (!matchingCartItem || matchingCartItem.quantity >= 10) return;
+    await updateCartQuantity(matchingCartItem.id, 1, matchingCartItem.quantity);
   };
 
   return (
     <div className="lady-purchase-root">
-      {/* =========================================================================
-          SUCCESS CONFIRMATION BANNER / MODAL (POST ADD TO CART)
-         ========================================================================= */}
-      {showAddedConfirmation && (
-        <div className="add-cart-toast-banner" role="status" aria-live="polite">
-          <div className="toast-content-row">
-            <div className="toast-check-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#15803d" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-            </div>
-            <div className="toast-text-wrap">
-              <strong className="toast-title">Added to Your Shopping Bag</strong>
-              <p className="toast-sub">
-                Lady Justice ({formatDisplaySize(selectedVariant.sizeLabel)})
-                {customModeEnabled
-                  ? ` • Personalized Nameplate (${nameplateMaterial === 'MDF' ? 'MFD Engraving (Wooden Board) +₹49' : nameplateMaterial === 'Plastic' ? 'Precision Polymer (Plastic) +₹29' : 'Vinyl Sticker (FREE)'})`
-                  : ''} × {quantity}
-              </p>
-            </div>
-          </div>
-
-          <div className="toast-actions-row">
-            <a href="/cart" className="toast-view-cart-btn">
-              View Bag & Checkout →
-            </a>
-            <button
-              type="button"
-              className="toast-dismiss-btn"
-              onClick={() => setShowAddedConfirmation(false)}
-            >
-              Continue Exploring
-            </button>
-          </div>
-        </div>
-      )}
+      <CartToast
+        visible={toastVisible}
+        message="Added to your bag"
+        onDismiss={() => setToastVisible(false)}
+      />
 
       {/* =========================================================================
           EDITION / SIZE SELECTOR CHIPS
@@ -387,19 +390,6 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
                   id="cf-add-second-person-btn"
                   className="add-person-btn"
                   onClick={() => setSecondPersonEnabled(true)}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '6px 14px',
-                    fontSize: '0.8rem',
-                    fontWeight: 700,
-                    color: '#0284c7',
-                    background: '#f0f9ff',
-                    border: '1px dashed #0284c7',
-                    borderRadius: '4px',
-                    cursor: 'pointer'
-                  }}
                 >
                   + Add Another Person
                 </button>
@@ -407,22 +397,16 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
             ) : (
               <div
                 id="cf-second-person-panel"
-                style={{
-                  marginTop: '12px',
-                  marginBottom: '16px',
-                  padding: '12px',
-                  background: '#f8fafc',
-                  border: '1px solid #cbd5e1',
-                  borderRadius: '6px'
-                }}
+                className="second-person-panel"
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                  <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#171820', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                     Person 2 (Optional)
                   </span>
                   <button
                     type="button"
                     id="cf-remove-second-person-btn"
+                    className="remove-person-btn"
                     onClick={() => {
                       setSecondPersonEnabled(false);
                       setSecondCustomName('');
@@ -433,16 +417,6 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
                         delete next.second_designation;
                         return next;
                       });
-                    }}
-                    style={{
-                      padding: '3px 8px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      color: '#dc2626',
-                      background: '#fee2e2',
-                      border: '1px solid #fca5a5',
-                      borderRadius: '4px',
-                      cursor: 'pointer'
                     }}
                   >
                     ✕ Remove
@@ -632,92 +606,93 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
       </div>
 
       {/* =========================================================================
-          QUANTITY & PRICING SUMMARY
+          PRICING SUMMARY (Quantity adjusts inside Shopping Bag)
          ========================================================================= */}
       <div className="purchase-section quantity-price-row">
-        <div className="qty-picker-wrap">
-          <label className="qty-label" htmlFor="qty-select">Quantity</label>
-          <div className="qty-stepper">
-            <button
-              type="button"
-              className="qty-btn"
-              onClick={() => setQuantity(q => Math.max(1, q - 1))}
-              disabled={quantity <= 1}
-              aria-label="Decrease quantity"
-            >
-              −
-            </button>
-            <span className="qty-value">{quantity}</span>
-            <button
-              type="button"
-              className="qty-btn"
-              onClick={() => setQuantity(q => Math.min(10, q + 1))}
-              disabled={quantity >= 10}
-              aria-label="Increase quantity"
-            >
-              +
-            </button>
-          </div>
+        <div className="price-summary-meta">
+          <span className="price-label">Edition Summary</span>
+          <span className="price-edition-name">
+            {formatDisplaySize(selectedVariant.sizeLabel)}
+            {isCustomActive
+              ? ` • ${nameplateMaterial === 'MDF'
+                  ? 'MFD Engraving (+₹49)'
+                  : nameplateMaterial === 'Plastic'
+                    ? 'Precision Polymer (+₹29)'
+                    : 'Vinyl Sticker (FREE)'}`
+              : ' • Standard Edition'}
+          </span>
+          <span className="price-tax-note">All taxes included • Standard Air Delivery</span>
         </div>
 
         <div className="price-display-wrap">
-          <span className="price-label">Payable Total</span>
+          <span className="price-label">Price</span>
           <div className="price-value-row">
             <span className="price-currency">₹</span>
             <strong className="price-amount">{totalPrice.toLocaleString('en-IN')}</strong>
           </div>
-          <div className="price-breakdown-details">
-            <span className="breakdown-line">
-              {formatDisplaySize(selectedVariant.sizeLabel)}: ₹{selectedVariant.price.toLocaleString('en-IN')}
-            </span>
-            {isCustomActive && (
-              <span className="breakdown-line paid-add">
-                • {nameplateMaterial === 'MDF'
-                    ? 'MFD Engraving (Wooden Board): +₹49'
-                    : nameplateMaterial === 'Plastic'
-                      ? 'Precision Polymer (Plastic): +₹29'
-                      : 'Vinyl Sticker: FREE'}
-              </span>
-            )}
-            {quantity > 1 && (
-              <span className="breakdown-line qty-sub">
-                (₹{unitPrice.toLocaleString('en-IN')} × {quantity})
-              </span>
-            )}
-          </div>
-          <span className="price-tax-note">All taxes included • Standard Air Delivery</span>
         </div>
       </div>
 
       {/* =========================================================================
-          ADD TO CART CTA BUTTON
+          ADD TO BAG CTA / INLINE STEPPER ([−] [qty] [+]) IN SAME LOCATION
          ========================================================================= */}
       <div className="purchase-actions-container">
-        <button
-          type="button"
-          onClick={handleAddToCart}
-          className="lady-order-btn add-to-cart-primary-btn"
-          aria-label="Add configured Lady Justice to shopping bag"
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
-            <line x1="3" y1="6" x2="21" y2="6" />
-            <path d="M16 10a4 4 0 0 1-8 0" />
-          </svg>
-          <span>Add to Shopping Bag (₹{totalPrice.toLocaleString('en-IN')})</span>
-        </button>
+        {matchingCartItem ? (
+          <div
+            className="lady-inline-bag-stepper"
+            role="group"
+            aria-label="Quantity in shopping bag"
+          >
+            <button
+              type="button"
+              className="inline-stepper-btn"
+              onClick={handleDecrementInBag}
+              aria-label={matchingCartItem.quantity <= 1 ? 'Decrease quantity (remove from bag)' : 'Decrease quantity'}
+              data-action="decrement"
+            >
+              −
+            </button>
+            <span className="inline-stepper-value" aria-live="polite">
+              {matchingCartItem.quantity}
+            </span>
+            <button
+              type="button"
+              className="inline-stepper-btn"
+              onClick={handleIncrementInBag}
+              disabled={matchingCartItem.quantity >= 10}
+              aria-label="Increase quantity"
+              data-action="increment"
+            >
+              +
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={handleAddToCart}
+            className="lady-order-btn add-to-cart-primary-btn"
+            aria-label="Add configured Lady Justice to shopping bag"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <path d="M16 10a4 4 0 0 1-8 0" />
+            </svg>
+            <span>Add to Shopping Bag (₹{totalPrice.toLocaleString('en-IN')})</span>
+          </button>
+        )}
       </div>
 
       {/* Reassurance Trust Footnote */}
       <div className="lady-guarantee-row">
         <div className="guarantee-item">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2f6b45" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5946D2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
           </svg>
           <span>256-Bit SSL Encrypted Checkout</span>
         </div>
         <div className="guarantee-item">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2f6b45" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5946D2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
           </svg>
           <span>Reinforced Archival Packaging</span>
@@ -750,19 +725,19 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
           font-weight: 800;
           letter-spacing: 0.05em;
           text-transform: uppercase;
-          color: #14251a;
+          color: #171820;
         }
 
         .selected-size-label {
           font-size: 13px;
           font-weight: 600;
-          color: #52525b;
+          color: #545666;
         }
 
-        /* Variant Chips */
+        /* Variant Chips (2x2 balanced grid across all 4 selectable heights) */
         .lady-variant-chips-grid {
           display: grid;
-          grid-template-columns: repeat(3, 1fr);
+          grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 10px;
         }
 
@@ -781,16 +756,16 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
         }
 
         .lady-variant-chip:hover {
-          border-color: #2f6b45;
+          border-color: #5946D2;
           transform: translateY(-2px);
-          box-shadow: 0 4px 12px rgba(20, 37, 26, 0.06);
+          box-shadow: 0 4px 12px rgba(89, 70, 210, 0.12);
         }
 
         .lady-variant-chip.selected {
-          border-color: #14251a;
-          background: #14251a;
+          border-color: #171820;
+          background: #171820;
           color: #ffffff;
-          box-shadow: 0 6px 18px rgba(20, 37, 26, 0.16);
+          box-shadow: 0 6px 18px rgba(23, 24, 32, 0.2);
         }
 
         .chip-top-row {
@@ -810,15 +785,15 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
           font-weight: 800;
           letter-spacing: 0.04em;
           text-transform: uppercase;
-          background: #2f6b45;
+          background: #5946D2;
           color: #ffffff;
           padding: 2px 6px;
           border-radius: 4px;
         }
 
         .lady-variant-chip.selected .chip-badge {
-          background: #ffffff;
-          color: #14251a;
+          background: #C8E66B;
+          color: #171820;
         }
 
         .chip-meta-row {
@@ -827,17 +802,17 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
           width: 100%;
           align-items: center;
           font-size: 12px;
-          color: #71717a;
+          color: #545666;
         }
 
         .lady-variant-chip.selected .chip-meta-row {
-          color: rgba(255, 255, 255, 0.8);
+          color: rgba(255, 255, 255, 0.82);
         }
 
         .chip-price {
           font-weight: 800;
           font-size: 14px;
-          color: #14251a;
+          color: #171820;
         }
 
         .lady-variant-chip.selected .chip-price {
@@ -847,8 +822,8 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
         /* Edition Live Specifications Bar */
         .edition-spec-summary-bar {
           margin-top: 10px;
-          background: #ffffff;
-          border: 1px solid rgba(20, 37, 26, 0.08);
+          background: #F4F0E8;
+          border: 1px solid #D8D1C6;
           border-radius: 12px;
           padding: 8px 14px;
           display: grid;
@@ -867,16 +842,38 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
           font-weight: 700;
           text-transform: uppercase;
           letter-spacing: 0.06em;
-          color: #71717a;
+          color: #545666;
         }
 
         .spec-summary-val {
           font-size: 12.5px;
           font-weight: 800;
-          color: #14251a;
+          color: #171820;
         }
 
         @media (max-width: 480px) {
+          .lady-variant-chip {
+            padding: 10px 11px;
+          }
+          .chip-top-row {
+            gap: 6px;
+            flex-wrap: wrap;
+          }
+          .chip-name {
+            font-size: 13.5px;
+            white-space: nowrap;
+          }
+          .chip-badge {
+            font-size: 8px;
+            padding: 2px 5px;
+            white-space: nowrap;
+          }
+          .chip-meta-row {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 2px;
+            font-size: 11px;
+          }
           .edition-spec-summary-bar {
             grid-template-columns: repeat(2, 1fr);
             gap: 10px 8px;
@@ -907,17 +904,16 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
         .toggle-title {
           font-size: 15px;
           font-weight: 800;
-          color: #14251a;
+          color: #171820;
         }
 
         .toggle-price-tag {
           font-size: 11px;
           font-weight: 800;
-          background: #eef8f1;
-          color: #15803d;
+          background: #C8E66B;
+          color: #171820;
           padding: 2px 8px;
-          border-radius: 4px;
-          border: 1px solid rgba(21, 128, 61, 0.2);
+          border-radius: 9999px;
         }
 
         .toggle-disabled-tag {
@@ -979,7 +975,7 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
         }
 
         .custom-switch input:checked + .switch-slider {
-          background-color: #14251a;
+          background-color: #5946D2;
         }
 
         .custom-switch input:checked + .switch-slider:before {
@@ -989,8 +985,8 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
         /* Custom Fields Panel */
         .custom-fields-panel {
           margin-top: 12px;
-          background: #fcfbf9;
-          border: 1px dashed rgba(20, 37, 26, 0.22);
+          background: #F4F0E8;
+          border: 1px dashed rgba(89, 70, 210, 0.3);
           border-radius: 16px;
           padding: 20px 20px;
           display: flex;
@@ -999,7 +995,7 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
         }
 
         .custom-form-intro {
-          border-bottom: 1px solid rgba(20, 37, 26, 0.08);
+          border-bottom: 1px solid #D8D1C6;
           padding-bottom: 10px;
         }
 
@@ -1007,7 +1003,7 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
           font-size: 10px;
           font-weight: 800;
           letter-spacing: 0.1em;
-          color: #2f6b45;
+          color: #5946D2;
         }
 
         .form-intro-desc {
@@ -1031,7 +1027,7 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
         .field-label {
           font-size: 13px;
           font-weight: 700;
-          color: #14251a;
+          color: #171820;
         }
 
         .field-label .req {
@@ -1040,29 +1036,71 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
 
         .char-count {
           font-size: 11px;
-          color: #71717a;
+          color: #545666;
           font-variant-numeric: tabular-nums;
         }
 
         .field-input {
           background: #ffffff;
-          border: 1.5px solid #d4d4d8;
+          border: 1.5px solid #D8D1C6;
           border-radius: 10px;
           padding: 10px 14px;
           font-size: 14px;
-          color: #14251a;
+          color: #171820;
           outline: none;
           transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
 
         .field-input:focus {
-          border-color: #14251a;
-          box-shadow: 0 0 0 3px rgba(20, 37, 26, 0.1);
+          border-color: #5946D2;
+          box-shadow: 0 0 0 3px rgba(89, 70, 210, 0.14);
         }
 
         .field-input.has-error {
           border-color: #dc2626;
           background: #fff5f5;
+        }
+
+        .add-person-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 8px 16px;
+          font-size: 12px;
+          font-weight: 700;
+          color: var(--mh-lumo, #0284c7);
+          background: var(--skeu-light-bg);
+          border: 1px solid var(--neo-border);
+          box-shadow: var(--neo-shadow-sm);
+          border-radius: 9999px;
+          cursor: pointer;
+          transition: transform 0.16s ease, box-shadow 0.16s ease;
+        }
+
+        .add-person-btn:hover {
+          transform: translateY(-1px);
+          box-shadow: var(--neo-shadow-md);
+        }
+
+        .second-person-panel {
+          margin-top: 12px;
+          margin-bottom: 16px;
+          padding: 14px;
+          background: rgba(255, 255, 255, 0.72);
+          border: var(--glass-rim);
+          border-radius: 16px;
+          box-shadow: var(--neo-inset);
+        }
+
+        .remove-person-btn {
+          padding: 4px 10px;
+          font-size: 11px;
+          font-weight: 700;
+          color: var(--mh-rose, #e11d48);
+          background: rgba(225, 29, 72, 0.08);
+          border: 1px solid rgba(225, 29, 72, 0.22);
+          border-radius: 9999px;
+          cursor: pointer;
         }
 
         .field-hint {
@@ -1098,7 +1136,7 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
         .material-price-hint {
           font-size: 12px;
           font-weight: 700;
-          color: #2f6b45;
+          color: #5946D2;
         }
 
         .material-toggle-row {
@@ -1126,8 +1164,8 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
         }
 
         .material-choice-btn.active {
-          border-color: #14251a;
-          background: #14251a;
+          border-color: #171820;
+          background: #171820;
           color: #ffffff;
         }
 
@@ -1161,15 +1199,15 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
         }
 
         .material-price-badge.paid {
-          background: #eef8f1;
-          color: #15803d;
-          border: 1px solid rgba(21, 128, 61, 0.2);
+          background: rgba(89, 70, 210, 0.1);
+          color: #5946D2;
+          border: 1px solid rgba(89, 70, 210, 0.25);
         }
 
         .material-choice-btn.active .material-price-badge.paid {
-          background: #2f6b45;
-          color: #ffffff;
-          border-color: #2f6b45;
+          background: #C8E66B;
+          color: #171820;
+          border-color: #C8E66B;
         }
 
         .material-btn-sub {
@@ -1248,70 +1286,36 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
 
         /* Quantity and Price Bar */
         .quantity-price-row {
-          background: #ffffff;
-          border: 1px solid rgba(20, 37, 26, 0.08);
-          border-radius: 16px;
+          background: var(--glass-surface-elevated);
+          backdrop-filter: var(--glass-blur-sm);
+          -webkit-backdrop-filter: var(--glass-blur-sm);
+          border: var(--glass-rim);
+          box-shadow: var(--glass-shadow-card);
+          border-radius: 20px;
           padding: 16px 20px;
           flex-direction: row;
           justify-content: space-between;
           align-items: center;
+          gap: 16px;
         }
 
-        .qty-picker-wrap {
+        .price-summary-meta {
           display: flex;
           flex-direction: column;
-          gap: 6px;
+          gap: 3px;
+          min-width: 0;
         }
 
-        .qty-label {
-          font-size: 12px;
+        .price-edition-name {
+          font-size: 13.5px;
           font-weight: 700;
-          color: #71717a;
-        }
-
-        .qty-stepper {
-          display: flex;
-          align-items: center;
-          background: #f4f4f5;
-          border-radius: 8px;
-          padding: 2px;
-        }
-
-        .qty-btn {
-          width: 32px;
-          height: 32px;
-          border-radius: 6px;
-          background: transparent;
-          border: none;
-          font-size: 16px;
-          font-weight: 700;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: #14251a;
-          transition: background 0.15s ease;
-        }
-
-        .qty-btn:hover:not(:disabled) {
-          background: #ffffff;
-          box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-        }
-
-        .qty-btn:disabled {
-          opacity: 0.35;
-          cursor: not-allowed;
-        }
-
-        .qty-value {
-          width: 32px;
-          text-align: center;
-          font-size: 14px;
-          font-weight: 800;
+          color: #171820;
+          line-height: 1.35;
         }
 
         .price-display-wrap {
           text-align: right;
+          flex-shrink: 0;
         }
 
         .price-label {
@@ -1332,13 +1336,13 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
         .price-currency {
           font-size: 18px;
           font-weight: 700;
-          color: #14251a;
+          color: #171820;
         }
 
         .price-amount {
           font-size: 28px;
           font-weight: 850;
-          color: #14251a;
+          color: #171820;
           line-height: 1;
         }
 
@@ -1350,33 +1354,33 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
           align-items: center;
           margin-top: 4px;
           font-size: 11px;
-          color: #71717a;
+          color: #545666;
           font-weight: 600;
         }
 
         .breakdown-line.paid-add {
-          color: #15803d;
+          color: #5946D2;
           font-weight: 700;
         }
 
         .breakdown-line.qty-sub {
-          color: #14251a;
+          color: #171820;
           font-weight: 700;
         }
 
         .price-tax-note {
           font-size: 11px;
-          color: #15803d;
+          color: #5946D2;
           font-weight: 600;
         }
 
         /* Add to Cart Button */
         .lady-order-btn {
           width: 100%;
-          background: #14251a;
+          background: #5946D2;
           color: #ffffff;
           border: none;
-          border-radius: 14px;
+          border-radius: 9999px;
           padding: 16px 24px;
           font-size: 16px;
           font-weight: 800;
@@ -1400,94 +1404,60 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
           transform: translateY(0);
         }
 
-        /* Success Toast Banner */
-        .add-cart-toast-banner {
-          background: #f0fdf4;
-          border: 1.5px solid #86efac;
-          border-radius: 16px;
-          padding: 16px 20px;
-          display: flex;
-          flex-direction: column;
-          gap: 14px;
-          animation: slideDownToast 0.25s ease-out;
-        }
-
-        @keyframes slideDownToast {
-          from {
-            opacity: 0;
-            transform: translateY(-10px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-
-        .toast-content-row {
-          display: flex;
+        /* Inline Stepper replacing CTA when matching edition is in bag */
+        .lady-inline-bag-stepper {
+          width: 100%;
+          min-height: 56px;
+          border-radius: 9999px;
+          background: #171820;
+          color: #FFFFFF;
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          padding: 5px 8px;
+          display: grid;
+          grid-template-columns: 52px 1fr 52px;
           align-items: center;
-          gap: 12px;
+          box-shadow: 0 8px 24px rgba(23, 24, 32, 0.18);
+          box-sizing: border-box;
         }
 
-        .toast-check-icon {
-          width: 32px;
-          height: 32px;
+        .inline-stepper-btn {
+          width: 44px;
+          height: 44px;
           border-radius: 50%;
-          background: #dcfce7;
-          display: flex;
+          border: none;
+          background: rgba(255, 255, 255, 0.14);
+          color: #FFFFFF;
+          font-size: 20px;
+          font-weight: 700;
+          line-height: 1;
+          cursor: pointer;
+          display: inline-flex;
           align-items: center;
           justify-content: center;
-          flex-shrink: 0;
+          justify-self: center;
+          transition: background-color 0.15s ease, transform 0.12s ease;
         }
 
-        .toast-title {
-          font-size: 14px;
+        .inline-stepper-btn:hover:not(:disabled) {
+          background: #5946D2;
+        }
+
+        .inline-stepper-btn:active:not(:disabled) {
+          transform: scale(0.95);
+        }
+
+        .inline-stepper-btn:disabled {
+          opacity: 0.35;
+          cursor: not-allowed;
+        }
+
+        .inline-stepper-value {
+          font-size: 18px;
           font-weight: 800;
-          color: #14532d;
-        }
-
-        .toast-sub {
-          margin: 2px 0 0;
-          font-size: 13px;
-          color: #166534;
-        }
-
-        .toast-actions-row {
-          display: flex;
-          gap: 10px;
-        }
-
-        .toast-view-cart-btn {
-          flex: 1;
-          background: #15803d;
-          color: #ffffff;
-          padding: 10px 16px;
-          border-radius: 10px;
-          font-size: 13px;
-          font-weight: 800;
+          font-variant-numeric: tabular-nums;
           text-align: center;
-          text-decoration: none;
-          transition: background 0.15s ease;
-        }
-
-        .toast-view-cart-btn:hover {
-          background: #166534;
-        }
-
-        .toast-dismiss-btn {
-          background: #ffffff;
-          border: 1px solid #bbf7d0;
-          color: #166534;
-          padding: 10px 16px;
-          border-radius: 10px;
-          font-size: 13px;
-          font-weight: 700;
-          cursor: pointer;
-          transition: background 0.15s ease;
-        }
-
-        .toast-dismiss-btn:hover {
-          background: #f0fdf4;
+          color: #FFFFFF;
+          user-select: none;
         }
 
         /* Material & Craftsmanship Info Section */
@@ -1506,7 +1476,7 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
           font-size: 13px;
           font-weight: 800;
           letter-spacing: 0.06em;
-          color: #14251a;
+          color: #171820;
           text-transform: uppercase;
         }
 
@@ -1525,11 +1495,10 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
         .lady-craft-num {
           font-size: 11px;
           font-weight: 800;
-          color: #2f6b45;
-          background: rgba(47, 107, 69, 0.09);
-          border: 1px solid rgba(47, 107, 69, 0.15);
-          padding: 2px 7px;
-          border-radius: 5px;
+          color: #FFFFFF;
+          background: #5946D2;
+          padding: 2px 8px;
+          border-radius: 6px;
           flex-shrink: 0;
           margin-top: 2px;
           letter-spacing: 0.02em;
@@ -1544,7 +1513,7 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
           margin: 0 0 5px;
           font-size: 13.5px;
           font-weight: 800;
-          color: #14251a;
+          color: #171820;
           letter-spacing: -0.01em;
         }
 
@@ -1573,7 +1542,7 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
         }
 
         .lady-craft-bullets strong {
-          color: #14251a;
+          color: #171820;
         }
 
         /* Trust Footnote */
@@ -1582,7 +1551,7 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
           justify-content: space-around;
           align-items: center;
           padding-top: 0.5rem;
-          border-top: 1px solid rgba(20, 37, 26, 0.08);
+          border-top: 1px solid #D8D1C6;
           font-size: 12px;
           color: #52525b;
           font-weight: 600;
@@ -1620,19 +1589,17 @@ export default function LadyJusticePurchase({ initialVariants }: LadyJusticePurc
             grid-template-columns: 1fr;
           }
           .quantity-price-row {
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 16px;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
           }
           .price-display-wrap {
-            text-align: left;
-            width: 100%;
+            text-align: right;
+            width: auto;
           }
           .price-value-row {
-            justify-content: flex-start;
-          }
-          .toast-actions-row {
-            flex-direction: column;
+            justify-content: flex-end;
           }
         }
       `}</style>

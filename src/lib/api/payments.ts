@@ -161,3 +161,115 @@ export async function verifyPaymentSignature(payload: PaymentVerificationPayload
     };
   }
 }
+
+export async function createMarshansDirectOrder(payload: Record<string, any>): Promise<any> {
+  try {
+    const res = await apiClient<any>('/marshans/checkout/order', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    if (res && res.success && res.data) {
+      return { success: true, data: res.data };
+    }
+    return { success: false, error: res?.error || 'Failed to place order.' };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to connect to checkout service.' };
+  }
+}
+
+export async function createMarshansGuestPayment(orderId: number | string, guestOrderToken: string): Promise<PaymentOrderInitResult> {
+  try {
+    const res = await apiClient<any>('/marshans/checkout/payment/create', {
+      method: 'POST',
+      body: JSON.stringify({ order_id: orderId, guest_order_token: guestOrderToken })
+    });
+    if (res && res.success && res.data) {
+      return {
+        success: true,
+        key_id: res.data.key_id,
+        gateway_order_id: res.data.gateway_order_id,
+        amount: res.data.amount,
+        currency: res.data.currency || 'INR',
+        order_id: res.data.order_id,
+        order_number: res.data.order_number,
+        checkout_config_id: res.data.checkout_config_id
+      };
+    }
+    return { success: false, error: res?.error || 'Failed to initialize payment.' };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to initialize payment.' };
+  }
+}
+
+export async function verifyMarshansGuestPayment(payload: PaymentVerificationPayload & { guest_order_token: string }): Promise<PaymentVerificationResult> {
+  try {
+    const res = await apiClient<any>('/marshans/checkout/payment/verify', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    if (res && res.success && res.data) {
+      return {
+        success: true,
+        payment_status: res.data.payment_status || 'paid',
+        order_id: res.data.order_id || payload.order_id,
+        order_number: res.data.order_number
+      };
+    }
+    return { success: false, error: res?.error || 'Payment verification failed.' };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Payment verification failed.' };
+  }
+}
+
+export async function createMagicOrder(payload: Record<string, any>): Promise<any> {
+  try {
+    const res = await apiClient<any>('/marshans/checkout/magic-order', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    if (res && res.success && res.data) {
+      return { success: true, data: res.data };
+    }
+    return { success: false, error: res?.error || 'Failed to create Magic Checkout session.' };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to initialize Magic Checkout.' };
+  }
+}
+
+export async function verifyMagicOrder(payload: {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}): Promise<PaymentVerificationResult> {
+  try {
+    const res = await apiClient<any>('/marshans/checkout/magic-verify', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    if (res && res.success && res.data) {
+      return {
+        success: true,
+        payment_status: res.data.payment_status || 'paid',
+        order_id: res.data.order_id,
+        order_number: res.data.order_number
+      };
+    }
+    return { success: false, error: res?.error || 'Magic Checkout verification failed.' };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Magic Checkout verification error.' };
+  }
+}
+
+export async function getMarshansCheckoutOrderConfirmation(orderNumber: string, guestToken: string = ''): Promise<any> {
+  try {
+    const cleanNum = encodeURIComponent(String(orderNumber || '').trim());
+    const qs = guestToken ? `?guestToken=${encodeURIComponent(guestToken)}` : '';
+    const res = await apiClient<any>(`/marshans/checkout/order/${cleanNum}${qs}`);
+    if (res && res.success && res.data) {
+      return { success: true, data: res.data };
+    }
+    return { success: false, error: res?.error || 'Order confirmation not found.' };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to load order confirmation.' };
+  }
+}

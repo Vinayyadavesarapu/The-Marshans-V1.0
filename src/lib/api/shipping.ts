@@ -13,6 +13,7 @@ import { apiClient } from './client';
 export interface ShippingPolicy {
   storeId: number;
   standardFee: number; // in rupees
+  codFee?: number; // in rupees
   freeShippingEnabled: boolean;
   freeShippingThreshold: number; // in rupees (0 if none)
   freeShippingCalculation?: string;
@@ -30,7 +31,8 @@ export interface ShippingCalculation {
   progressPercent: number;
 }
 
-const SHIPPING_POLICY_STORAGE_KEY = 'marshans_shipping_policy';
+const LEGACY_SHIPPING_POLICY_STORAGE_KEY = 'marshans_shipping_policy';
+const SHIPPING_POLICY_STORAGE_KEY = 'marshans_shipping_policy_v2';
 
 // In-memory cache
 let inMemoryPolicy: ShippingPolicy | null = null;
@@ -38,13 +40,14 @@ let activeFetchPromise: Promise<ShippingPolicy> | null = null;
 
 /**
  * Returns currently cached shipping policy synchronously (for instant UI render).
- * Resolves from memory, then sessionStorage, then safe fallback.
+ * Evicts legacy v1 sessionStorage cache that may hold stale ₹50 defaults.
  */
 export function getCachedShippingPolicy(): ShippingPolicy {
   if (inMemoryPolicy) return inMemoryPolicy;
 
   if (typeof window !== 'undefined') {
     try {
+      window.sessionStorage.removeItem(LEGACY_SHIPPING_POLICY_STORAGE_KEY);
       const raw = sessionStorage.getItem(SHIPPING_POLICY_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
@@ -59,7 +62,8 @@ export function getCachedShippingPolicy(): ShippingPolicy {
 
   return {
     storeId: 2,
-    standardFee: 50,
+    standardFee: 80,
+    codFee: 40,
     freeShippingEnabled: false,
     freeShippingThreshold: 0,
     source: 'default'
@@ -101,7 +105,11 @@ export async function getShippingPolicy(forceRefresh = false): Promise<ShippingP
         // Resolve standard fee in rupees (paise conversion if needed)
         const feeRupees = typeof s.shipping_fee_rupees === 'number'
           ? s.shipping_fee_rupees
-          : (typeof s.shipping_fee === 'number' ? Math.round(s.shipping_fee / 100) : 50);
+          : (typeof s.shipping_fee === 'number' ? Math.round(s.shipping_fee / 100) : 80);
+
+        const codFeeRupees = typeof s.cod_fee_rupees === 'number'
+          ? s.cod_fee_rupees
+          : (typeof s.cod_fee === 'number' ? Math.round(s.cod_fee / 100) : 40);
 
         // Resolve free shipping threshold in rupees
         const thresholdRupees = typeof s.free_shipping_threshold_rupees === 'number'
@@ -114,6 +122,7 @@ export async function getShippingPolicy(forceRefresh = false): Promise<ShippingP
         const policy: ShippingPolicy = {
           storeId: Number(s.store_id) || 2,
           standardFee: feeRupees,
+          codFee: codFeeRupees,
           freeShippingEnabled: freeEnabled,
           freeShippingThreshold: thresholdRupees,
           freeShippingCalculation: s.free_shipping_calculation || 'gross_subtotal',
@@ -191,21 +200,6 @@ export function calculateShipping(
 }
 
 export type ServiceabilityStatus = 'serviceable' | 'not_serviceable' | 'unavailable' | 'invalid_pin';
-export type ServiceabilityPaymentMode = 'prepaid' | 'cod';
-
-export interface ServiceabilityCarrier {
-  carrier_id: string | number | null;
-  carrier_name: string | null;
-}
-
-export interface ServiceabilityResult {
-  status: ServiceabilityStatus;
-  serviceable: boolean; // true ONLY for status === 'serviceable'
-  pincode: string;
-  paymentMode: ServiceabilityPaymentMode;
-  carriers: ServiceabilityCarrier[];
-  message: string;
-}
 
 export const SERVICEABILITY_MESSAGES: Record<ServiceabilityStatus, string> = {
   serviceable: 'Delivery is available for this PIN code.',
@@ -224,74 +218,146 @@ export function sanitizePincodeInput(value: string): string {
   return String(value || '').replace(/\D/g, '').slice(0, 6);
 }
 
-/**
- * Check customer PIN code serviceability via the backend (which queries Velocity).
- * The backend answers status 'serviceable' | 'not_serviceable' | 'unavailable'. Anything else
- * (missing fields, request failure, unexpected shape) is treated as 'unavailable' — never as serviceable.
- */
-export async function checkPincodeServiceability(
-  pincode: string,
-  paymentMode: ServiceabilityPaymentMode = 'prepaid'
-): Promise<ServiceabilityResult> {
-  const cleanPin = String(pincode || '').trim();
-  const mode: ServiceabilityPaymentMode = paymentMode === 'cod' ? 'cod' : 'prepaid';
-  const result = (status: ServiceabilityStatus, carriers: ServiceabilityCarrier[] = []): ServiceabilityResult => ({
-    status,
-    serviceable: status === 'serviceable',
-    pincode: cleanPin,
-    paymentMode: mode,
-    carriers,
-    message: SERVICEABILITY_MESSAGES[status]
-  });
-
-  if (!isValidPincode(cleanPin)) {
-    return result('invalid_pin');
-  }
-
-  try {
-    const res = await apiClient<any>('/orders/serviceability', {
-      method: 'POST',
-      body: JSON.stringify({ pincode: cleanPin, payment_mode: mode })
-    });
-    const data = res && res.success ? res.data : null;
-
-    if (data && data.status === 'serviceable' && data.serviceable === true && Array.isArray(data.carriers) && data.carriers.length > 0) {
-      return result('serviceable', data.carriers);
-    }
-    if (data && data.status === 'not_serviceable') {
-      return result('not_serviceable');
-    }
-  } catch (err) {
-    console.warn('[Shipping] Serviceability check failed:', err);
-  }
-
-  return result('unavailable');
+export interface ShiprocketQuote {
+  success: boolean;
+  available?: boolean;
+  pincode: string;
+  serviceable: boolean;
+  shipping_fee_paise: number;
+  shipping_fee_rupees: number;
+  cod_available: boolean;
+  cod_fee_paise: number;
+  cod_fee_rupees: number;
+  cod_unavailable_reason?: string | null;
+  cod_max_amount_rupees?: number | null;
+  courier_name?: string | null;
+  etd?: string | null;
+  rate_source?: string;
+  error_type?: 'invalid_pin' | 'not_serviceable' | 'unavailable';
+  error?: string;
 }
 
 /**
- * Checkout gate: an order may be placed only when the latest serviceability result is 'serviceable'
- * for the exact PIN and payment mode being submitted. Missing/in-flight/stale results block checkout.
+ * Fetch live Shiprocket shipping rate, courier serviceability & COD eligibility for Store 2.
+ * Works cleanly for both Guest and Logged-In buyers.
  */
-export function evaluateCheckoutServiceability(
-  result: ServiceabilityResult | null | undefined,
-  pincode: string,
-  paymentMode: ServiceabilityPaymentMode
-): { allowed: boolean; message: string } {
-  const cleanPin = String(pincode || '').trim();
+export async function fetchShiprocketQuote(params: {
+  pincode: string;
+  state?: string;
+  items?: Array<{ product_id: number; quantity: number; price?: number }>;
+  customForgeItems?: Array<Record<string, any>>;
+  subtotalPaise?: number;
+  weightGrams?: number;
+  allowCod?: boolean;
+}): Promise<ShiprocketQuote> {
+  const cleanPin = sanitizePincodeInput(params.pincode);
   if (!isValidPincode(cleanPin)) {
-    return { allowed: false, message: SERVICEABILITY_MESSAGES.invalid_pin };
+    return {
+      success: false,
+      available: false,
+      pincode: cleanPin,
+      serviceable: false,
+      shipping_fee_paise: 0,
+      shipping_fee_rupees: 0,
+      cod_available: false,
+      cod_fee_paise: 0,
+      cod_fee_rupees: 0,
+      error_type: 'invalid_pin',
+      error: SERVICEABILITY_MESSAGES.invalid_pin
+    };
   }
-  if (!result || result.pincode !== cleanPin || result.paymentMode !== paymentMode) {
-    return { allowed: false, message: 'Checking delivery availability for this PIN code. Please wait a moment and try again.' };
+
+  try {
+    const res = await apiClient<any>('/marshans/shipping/quote', {
+      method: 'POST',
+      body: JSON.stringify({
+        pincode: cleanPin,
+        state: params.state || '',
+        items: params.items,
+        custom_forge_items: params.customForgeItems,
+        subtotal_paise: params.subtotalPaise,
+        weight_grams: params.weightGrams,
+        allow_cod: params.allowCod !== false
+      })
+    });
+
+    if (res && res.success && res.data) {
+      const rateSource = res.data.rate_source || 'shiprocket';
+      const providerUnavailable =
+        res.data.available === false ||
+        rateSource === 'shiprocket_unavailable' ||
+        rateSource === 'shiprocket_unconfigured' ||
+        rateSource === 'shiprocket_auth_failed' ||
+        rateSource === 'shiprocket_timeout';
+
+      if (providerUnavailable) {
+        return {
+          success: false,
+          available: false,
+          pincode: cleanPin,
+          serviceable: false,
+          shipping_fee_paise: 0,
+          shipping_fee_rupees: 0,
+          cod_available: false,
+          cod_fee_paise: 0,
+          cod_fee_rupees: 0,
+          rate_source: rateSource,
+          error_type: 'unavailable',
+          error: res.data.error || res.message || SERVICEABILITY_MESSAGES.unavailable
+        };
+      }
+
+      const isSvc = Boolean(res.data.serviceable);
+      return {
+        success: true,
+        available: true,
+        pincode: cleanPin,
+        serviceable: isSvc,
+        shipping_fee_paise: Number(res.data.shipping_fee_paise) || 0,
+        shipping_fee_rupees: Number(res.data.shipping_fee_rupees) || 0,
+        cod_available: Boolean(res.data.cod_available),
+        cod_fee_paise: Number(res.data.cod_fee_paise) || 0,
+        cod_fee_rupees: Number(res.data.cod_fee_rupees) || 0,
+        cod_unavailable_reason: res.data.cod_unavailable_reason || null,
+        cod_max_amount_rupees: res.data.cod_max_amount_rupees || null,
+        courier_name: res.data.courier_name || null,
+        etd: res.data.etd || null,
+        rate_source: rateSource,
+        ...(isSvc ? {} : {
+          error_type: 'not_serviceable',
+          error: `Delivery is not available for PIN code ${cleanPin}.`
+        })
+      };
+    }
+
+    return {
+      success: false,
+      available: false,
+      pincode: cleanPin,
+      serviceable: false,
+      shipping_fee_paise: 0,
+      shipping_fee_rupees: 0,
+      cod_available: false,
+      cod_fee_paise: 0,
+      cod_fee_rupees: 0,
+      rate_source: res?.data?.rate_source || 'shiprocket_unavailable',
+      error_type: 'unavailable',
+      error: res?.error || SERVICEABILITY_MESSAGES.unavailable
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      available: false,
+      pincode: cleanPin,
+      serviceable: false,
+      shipping_fee_paise: 0,
+      shipping_fee_rupees: 0,
+      cod_available: false,
+      cod_fee_paise: 0,
+      cod_fee_rupees: 0,
+      rate_source: 'shiprocket_unavailable',
+      error_type: 'unavailable',
+      error: err?.message || SERVICEABILITY_MESSAGES.unavailable
+    };
   }
-  if (result.status === 'serviceable' && result.serviceable === true) {
-    return { allowed: true, message: result.message };
-  }
-  if (result.status === 'not_serviceable') {
-    return { allowed: false, message: SERVICEABILITY_MESSAGES.not_serviceable };
-  }
-  if (result.status === 'invalid_pin') {
-    return { allowed: false, message: SERVICEABILITY_MESSAGES.invalid_pin };
-  }
-  return { allowed: false, message: SERVICEABILITY_MESSAGES.unavailable };
 }

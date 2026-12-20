@@ -14,17 +14,25 @@ import { apiClient } from './client';
 import {
   getSavedAddresses,
   saveAddresses,
+  type AddressLabel,
   type SavedAddress,
   type NewAddressInput
 } from '../session/addresses';
+
+function normalizeAddressLabel(raw?: string): AddressLabel {
+  if (raw === 'Work' || raw === 'Other' || raw === 'Home') return raw;
+  return 'Home';
+}
 
 export interface BackendAddressRow {
   id: number | string;
   user_id?: number;
   firebase_uid?: string;
+  label?: string;
   full_name: string;
   phone: string;
   address_line: string;
+  address_line2?: string;
   city: string;
   state: string;
   pincode: string;
@@ -39,11 +47,11 @@ export interface BackendAddressRow {
 export function normalizeBackendAddress(row: BackendAddressRow, idx: number = 0): SavedAddress {
   return {
     id: String(row.id),
-    label: 'Home',
+    label: normalizeAddressLabel(row.label),
     fullName: row.full_name || '',
     phone: row.phone || '',
     addressLine1: row.address_line || '',
-    addressLine2: '',
+    addressLine2: row.address_line2 || '',
     city: row.city || '',
     state: row.state || '',
     postalCode: String(row.pincode || ''),
@@ -54,17 +62,15 @@ export function normalizeBackendAddress(row: BackendAddressRow, idx: number = 0)
 
 /**
  * Fetch all addresses from production backend database.
- * Falls back to localStorage cache if unauthenticated or network unreachable.
+ * DB is authoritative for logged-in users; falls back to localStorage only when unauthenticated or unreachable.
  */
 export async function fetchCustomerAddresses(): Promise<SavedAddress[]> {
   try {
     const res = await apiClient<BackendAddressRow[]>('/customer/addresses');
     if (res && res.success && Array.isArray(res.data)) {
       const normalized = res.data.map((row, idx) => normalizeBackendAddress(row, idx));
-      if (normalized.length > 0) {
-        saveAddresses(normalized);
-        return normalized;
-      }
+      saveAddresses(normalized);
+      return normalized;
     }
   } catch (err) {
     console.warn('[Address Service] Backend fetch fallback to local cache:', err);
@@ -78,15 +84,18 @@ export async function fetchCustomerAddresses(): Promise<SavedAddress[]> {
 export async function createCustomerAddress(data: NewAddressInput): Promise<SavedAddress> {
   const pin = String(data.postalCode || '').replace(/\D/g, '');
   const cleanPhone = String(data.phone || '').replace(/\D/g, '');
-  const street = [data.addressLine1, data.addressLine2].filter(Boolean).join(', ');
+  const street1 = String(data.addressLine1 || '').trim();
+  const street2 = String(data.addressLine2 || '').trim();
 
   try {
     const res = await apiClient<BackendAddressRow>('/customer/addresses', {
       method: 'POST',
       body: JSON.stringify({
+        label: data.label || 'Home',
         full_name: data.fullName,
         phone: cleanPhone,
-        address_line: street,
+        address_line: street1,
+        address_line2: street2,
         city: data.city,
         state: data.state,
         pincode: pin,
@@ -96,7 +105,7 @@ export async function createCustomerAddress(data: NewAddressInput): Promise<Save
 
     if (res && res.success && res.data) {
       const newAddr = normalizeBackendAddress(res.data);
-      const existing = getSavedAddresses();
+      const existing = getSavedAddresses().filter((a) => a.id !== newAddr.id);
       const updated = data.isDefault
         ? existing.map((a) => ({ ...a, isDefault: false }))
         : existing;
@@ -119,7 +128,8 @@ export async function createCustomerAddress(data: NewAddressInput): Promise<Save
 export async function updateCustomerAddress(id: string, updates: Partial<SavedAddress>): Promise<SavedAddress | null> {
   const pin = updates.postalCode ? String(updates.postalCode).replace(/\D/g, '') : undefined;
   const cleanPhone = updates.phone ? String(updates.phone).replace(/\D/g, '') : undefined;
-  const street = updates.addressLine1 ? [updates.addressLine1, updates.addressLine2].filter(Boolean).join(', ') : undefined;
+  const street1 = updates.addressLine1 !== undefined ? String(updates.addressLine1).trim() : undefined;
+  const street2 = updates.addressLine2 !== undefined ? String(updates.addressLine2).trim() : undefined;
 
   const numId = parseInt(id, 10);
   const isNumeric = !isNaN(numId) && numId > 0;
@@ -127,9 +137,11 @@ export async function updateCustomerAddress(id: string, updates: Partial<SavedAd
   if (isNumeric) {
     try {
       const payload: Record<string, any> = {};
+      if (updates.label) payload.label = updates.label;
       if (updates.fullName) payload.full_name = updates.fullName;
       if (cleanPhone) payload.phone = cleanPhone;
-      if (street) payload.address_line = street;
+      if (street1 !== undefined) payload.address_line = street1;
+      if (street2 !== undefined) payload.address_line2 = street2;
       if (updates.city) payload.city = updates.city;
       if (updates.state) payload.state = updates.state;
       if (pin) payload.pincode = pin;
@@ -143,7 +155,7 @@ export async function updateCustomerAddress(id: string, updates: Partial<SavedAd
       if (res && res.success && res.data) {
         const updated = normalizeBackendAddress(res.data);
         const { updateSavedAddress: localUpdate } = await import('../session/addresses');
-        localUpdate(id, updates);
+        localUpdate(id, updated);
         return updated;
       }
     } catch (err) {

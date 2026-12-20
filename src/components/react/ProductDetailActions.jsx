@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { addToCart } from '../../lib/api/cart';
+import CartToast from './CartToast';
 
 export default function ProductDetailActions({ product, onColorChange }) {
   // 1. DYNAMIC COLOR SELECTION (Driven by product.colors array from API/Admin)
@@ -22,29 +23,11 @@ export default function ProductDetailActions({ product, onColorChange }) {
     product.finishing_options && product.finishing_options.length > 0 ? product.finishing_options[0] : null
   );
 
-  // 5. QUANTITY & ACTIVE STATE
+  // 5. AVAILABILITY & ACTION STATE (New additions default to quantity 1)
   const isOutOfStock = typeof product.stock === 'number' && product.stock <= 0;
-  const maxQty = typeof product.stock === 'number' && product.stock > 0 ? Math.min(10, product.stock) : 10;
-  const [quantity, setQuantity] = useState(isOutOfStock ? 0 : 1);
-  const [qtyFeedback, setQtyFeedback] = useState(null);
   const [added, setAdded] = useState(false);
+  const [toastVisible, setToastVisible] = useState(false);
   const [activeTab, setActiveTab] = useState('description');
-
-  const handleDecreaseQty = () => {
-    if (isOutOfStock) return;
-    setQuantity((prev) => Math.max(1, prev - 1));
-    setQtyFeedback(null);
-  };
-
-  const handleIncreaseQty = () => {
-    if (isOutOfStock) return;
-    if (quantity >= maxQty) {
-      setQtyFeedback(`Maximum limit of ${maxQty} units reached`);
-      setTimeout(() => setQtyFeedback(null), 3000);
-      return;
-    }
-    setQuantity((prev) => Math.min(maxQty, prev + 1));
-  };
 
   // Handle color change and inform parent gallery if an image is mapped
   const handleColorSelect = (color) => {
@@ -62,16 +45,16 @@ export default function ProductDetailActions({ product, onColorChange }) {
 
   const currentPrice = Number(product.price) + colorModifier + sizeModifier + materialModifier + finishModifier;
 
-  // Add to cart with complete selected configuration
-  const handleAddToCart = (redirect = false) => {
-    if (isOutOfStock || quantity <= 0) return;
-    addToCart({
+  // Add to cart with complete selected configuration (defaults to quantity 1)
+  const handleAddToCart = async (redirect = false) => {
+    if (isOutOfStock) return;
+    const res = await addToCart({
       productId: product.id,
       name: product.name,
       slug: product.slug,
       sku: product.sku,
       price: currentPrice,
-      quantity: quantity,
+      quantity: 1,
       imageUrl: selectedColor?.image_url || product.primary_image_url || product.images?.[0]?.image_url || '/assets/placeholders/product-placeholder.svg',
       categoryName: product.category_name,
       color: selectedColor?.name,
@@ -88,9 +71,11 @@ export default function ProductDetailActions({ product, onColorChange }) {
 
     if (redirect) {
       window.location.href = '/checkout';
-    } else {
+    } else if (!res || res.success !== false) {
       setAdded(true);
-      setTimeout(() => setAdded(false), 2400);
+      setToastVisible(false);
+      requestAnimationFrame(() => setToastVisible(true));
+      setTimeout(() => setAdded(false), 1800);
     }
   };
 
@@ -246,30 +231,14 @@ export default function ProductDetailActions({ product, onColorChange }) {
         </div>
       )}
 
-      {/* QUANTITY STEPPER & PRIMARY ADD TO CART CTA */}
-      <div className="cta-purchase-row">
-        <div className="quantity-counter-box" role="group" aria-label="Quantity selector">
-          <button
-            type="button"
-            onClick={handleDecreaseQty}
-            disabled={isOutOfStock || quantity <= 1}
-            className="qty-adjust-btn"
-            aria-label="Decrease quantity"
-          >
-            −
-          </button>
-          <span className="qty-digit" aria-live="polite">{quantity}</span>
-          <button
-            type="button"
-            onClick={handleIncreaseQty}
-            disabled={isOutOfStock || quantity >= maxQty}
-            className="qty-adjust-btn"
-            aria-label="Increase quantity"
-          >
-            +
-          </button>
-        </div>
+      {/* PRIMARY ADD TO CART CTA (Quantity adjusted inside Shopping Bag) */}
+      <CartToast
+        visible={toastVisible}
+        message="Added to your bag"
+        onDismiss={() => setToastVisible(false)}
+      />
 
+      <div className="cta-purchase-row">
         <button
           type="button"
           onClick={() => handleAddToCart(false)}
@@ -278,31 +247,18 @@ export default function ProductDetailActions({ product, onColorChange }) {
         >
           {isOutOfStock ? (
             <span className="btn-content-inner">OUT OF STOCK</span>
-          ) : added ? (
-            <span className="btn-content-inner">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-              ADDED TO CART
-            </span>
           ) : (
             <span className="btn-content-inner">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <circle cx="9" cy="21" r="1" />
                 <circle cx="20" cy="21" r="1" />
                 <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
               </svg>
-              ADD TO CART
+              ADD TO SHOPPING BAG
             </span>
           )}
         </button>
       </div>
-
-      {qtyFeedback && (
-        <div className="qty-feedback-banner" role="status" aria-live="polite">
-          {qtyFeedback}
-        </div>
-      )}
 
       {/* BRAND ASSURANCE 4-PILLAR GRID (Matches visual reference) */}
       <div className="brand-assurance-strip">
@@ -316,7 +272,7 @@ export default function ProductDetailActions({ product, onColorChange }) {
             </svg>
           </div>
           <span className="pillar-title">Standard Delivery</span>
-          <span className="pillar-sub">₹50 flat rate across India</span>
+          <span className="pillar-sub">₹80 prepaid shipping across India</span>
         </div>
 
         <div className="assurance-pillar">
@@ -459,7 +415,7 @@ export default function ProductDetailActions({ product, onColorChange }) {
             <div className="tab-pane-content">
               <div className="shipping-policy-block">
                 <h4>Standard Delivery</h4>
-                <p>Every piece is individually fabricated and hand-finished in our studio within 24 to 48 hours. Flat rate standard delivery of ₹50 across India.</p>
+                <p>Every piece is individually fabricated and hand-finished in our studio within 24 to 48 hours. Prepaid shipping is ₹80 across India (+₹40 for Cash on Delivery where eligible).</p>
                 <h4>7-Day Defect Guarantee</h4>
                 <p>Because each artifact is a custom collectible, we inspect every millimeter before departure. If your artifact arrives with any fabrication defect, we provide a 100% free immediate replacement within 7 days of delivery.</p>
               </div>
@@ -621,66 +577,12 @@ export default function ProductDetailActions({ product, onColorChange }) {
           font-weight: 500;
         }
 
-        /* Quantity & CTA Row */
+        /* Primary Add to Bag Row */
         .cta-purchase-row {
           display: flex;
           align-items: center;
           gap: 14px;
           margin-top: 10px;
-        }
-
-        .qty-feedback-banner {
-          font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
-          font-size: 12px;
-          font-weight: 600;
-          color: #b45309;
-          background: #fffbeb;
-          border: 1px solid #fef3c7;
-          border-radius: 8px;
-          padding: 8px 12px;
-          margin-top: 10px;
-          margin-bottom: 4px;
-          text-align: center;
-        }
-
-        .quantity-counter-box {
-          display: flex;
-          align-items: center;
-          border: 1px solid rgba(0, 0, 0, 0.12);
-          border-radius: 9999px;
-          height: 52px;
-          background: #ffffff;
-          padding: 0 6px;
-          flex-shrink: 0;
-        }
-
-        .qty-adjust-btn {
-          background: none;
-          border: none;
-          width: 36px;
-          height: 36px;
-          border-radius: 50%;
-          font-size: 18px;
-          font-weight: 600;
-          color: #18181b;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          transition: background-color 0.15s ease;
-        }
-
-        .qty-adjust-btn:hover {
-          background-color: #f4f4f5;
-        }
-
-        .qty-digit {
-          font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
-          font-weight: 700;
-          font-size: 15px;
-          min-width: 28px;
-          text-align: center;
-          color: #09090b;
         }
 
         .btn-add-to-cart-primary {

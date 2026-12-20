@@ -2,8 +2,11 @@
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import SEO from '../components/SEO.astro';
+import MobileBottomDock from '../components/react/MobileBottomDock.tsx';
+import { isCustomForgeOnly, isRouteAllowed } from '../config/launchMode';
 import '../styles/typography.css';
 import '../styles/global.css';
+import '../styles/design-system.css';
 import '../styles/hero.css';
 
 interface Props {
@@ -29,13 +32,16 @@ const {
   hideHeader = false,
   hideFooter = false
 } = Astro.props;
+
+const isLaunch = isCustomForgeOnly();
+const effectiveNoindex = isLaunch && !isRouteAllowed(Astro.url.pathname) ? true : noindex;
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="generator" content={Astro.generator} />
     
     <!-- Centralized SEO & Favicon -->
@@ -45,7 +51,7 @@ const {
       canonical={canonical}
       image={image}
       type={type}
-      noindex={noindex}
+      noindex={effectiveNoindex}
       jsonLd={jsonLd}
     />
 
@@ -63,7 +69,7 @@ const {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   </head>
-  <body class="site-body">
+  <body class:list={['site-body', { 'site-body--launch': isLaunch }]}>
     <!-- Content that must sit above the navbar (the homepage hero). The navbar is a direct child of <body>,
          so its sticky range spans the whole page, footer included. -->
     <slot name="before-header" />
@@ -72,6 +78,7 @@ const {
       <slot />
     </main>
     {!hideFooter && <Footer />}
+    {!isLaunch && <MobileBottomDock client:load />}
 
     <!-- Centralized Screen-Level Auth Error Notification Toast -->
     <div id="marshans-auth-toast" class="marshans-screen-auth-toast" role="alert" aria-live="assertive">
@@ -92,27 +99,47 @@ const {
         var linkEl = document.getElementById('marshans-auth-toast-link');
         var closeBtn = document.getElementById('marshans-auth-toast-close');
         var timer = null;
-        if (!toast) return;
-
-        window.addEventListener('marshans:auth-error', function(e) {
-          var detail = e.detail || {};
-          if (msgEl) msgEl.textContent = detail.message || 'Please sign in to continue.';
-          if (linkEl && detail.redirect) {
-            linkEl.href = '/login?redirect=' + encodeURIComponent(detail.redirect);
-          }
-          toast.classList.add('is-visible');
-          clearTimeout(timer);
-          timer = setTimeout(function() {
-            toast.classList.remove('is-visible');
-          }, 6000);
-        });
-
-        if (closeBtn) {
-          closeBtn.addEventListener('click', function() {
+        if (toast) {
+          window.addEventListener('marshans:auth-error', function(e) {
+            var detail = e.detail || {};
+            if (msgEl) msgEl.textContent = detail.message || 'Please sign in to continue.';
+            if (linkEl && detail.redirect) {
+              linkEl.href = '/login?redirect=' + encodeURIComponent(detail.redirect);
+            }
+            toast.classList.add('is-visible');
             clearTimeout(timer);
-            toast.classList.remove('is-visible');
+            timer = setTimeout(function() {
+              toast.classList.remove('is-visible');
+            }, 6000);
           });
+
+          if (closeBtn) {
+            closeBtn.addEventListener('click', function() {
+              clearTimeout(timer);
+              toast.classList.remove('is-visible');
+            });
+          }
         }
+
+        // Progressive scroll-reveal utility: safe fallback when JS or IntersectionObserver is unavailable
+        try {
+          var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if (!prefersReduced && 'IntersectionObserver' in window) {
+            var revealTargets = document.querySelectorAll('.mh-reveal');
+            if (revealTargets.length > 0) {
+              document.documentElement.classList.add('mh-reveal-ready');
+              var io = new IntersectionObserver(function(entries) {
+                entries.forEach(function(entry) {
+                  if (entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight) {
+                    entry.target.classList.add('is-revealed');
+                    io.unobserve(entry.target);
+                  }
+                });
+              }, { threshold: 0.08, rootMargin: '0px 0px -32px 0px' });
+              revealTargets.forEach(function(el) { io.observe(el); });
+            }
+          }
+        } catch (err) {}
       })();
     </script>
   </body>
@@ -124,8 +151,16 @@ const {
     flex-direction: column;
     min-height: 100vh;
     min-height: 100dvh;
-    /* A page may set --page-bg (the homepage uses its cream); the transparent navbar shows whatever this is */
-    background-color: var(--page-bg, var(--color-bg, #ffffff));
+    /* Gallery Ivory canvas default; the transparent navbar adapts cleanly to every section */
+    background-color: var(--page-bg, var(--cc-ivory, #F4F0E8));
+  }
+
+  .site-body--launch {
+    background-color: #f7f5ef;
+  }
+
+  :global(body.site-body--launch::before) {
+    display: none !important;
   }
 
   .site-main {
@@ -154,29 +189,39 @@ const {
   }
 
   .toast-card {
-    background: #09090b;
-    color: #ffffff;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 12px;
+    background: linear-gradient(155deg, rgba(23, 24, 32, 0.94) 0%, rgba(32, 34, 46, 0.9) 100%);
+    backdrop-filter: blur(16px) saturate(160%);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    color: #F4F0E8;
+    border: 1px solid rgba(185, 168, 245, 0.26);
+    border-radius: 20px;
     padding: 16px 20px;
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+    box-shadow:
+      0 20px 44px -10px rgba(23, 24, 32, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
 
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .toast-card {
+      background: #171820;
+    }
+  }
+
   .toast-badge {
     font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    color: #e2e8f0;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    color: #B9A8F5;
     text-transform: uppercase;
   }
 
   .toast-msg {
     font-size: 13px;
-    line-height: 1.4;
-    color: #94a3b8;
+    line-height: 1.45;
+    color: #FFFFFF;
     margin: 0;
   }
 
@@ -192,24 +237,26 @@ const {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: #ffffff;
-    color: #09090b;
-    font-weight: 700;
+    background: linear-gradient(180deg, #6452DC 0%, #5946D2 100%);
+    color: #FFFFFF;
+    font-weight: 800;
     font-size: 12px;
-    padding: 6px 14px;
-    border-radius: 6px;
+    padding: 8px 18px;
+    border-radius: 9999px;
     text-decoration: none;
-    transition: background 0.15s;
+    box-shadow: 0 6px 16px rgba(89, 70, 210, 0.42);
+    transition: transform 0.15s ease, background 0.15s ease;
   }
 
   .toast-btn-login:hover {
-    background: #e2e8f0;
+    transform: translateY(-1px);
+    background: #4835BF;
   }
 
   .toast-btn-dismiss {
     background: transparent;
     border: none;
-    color: #64748b;
+    color: rgba(244, 240, 232, 0.72);
     font-size: 16px;
     cursor: pointer;
     padding: 4px;
@@ -228,5 +275,13 @@ const {
       bottom: 16px;
       max-width: none;
     }
+  }
+</style>
+
+<style is:global>
+  /* Reveal safety guarantee: elements are visible when JS or IntersectionObserver is inactive */
+  html:not(.mh-reveal-ready) .mh-reveal {
+    opacity: 1 !important;
+    transform: none !important;
   }
 </style>

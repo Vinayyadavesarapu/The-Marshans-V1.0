@@ -104,9 +104,9 @@ export default function ProductDetailPage({ initialProduct = null }: ProductDeta
   if (loading) {
     return (
       <div className="product-page-root" style={{ minHeight: '70vh', padding: '60px 1.5rem', textAlign: 'center' }}>
-        <div className="container" style={{ maxWidth: 1440, margin: '0 auto' }}>
-          <div style={{ display: 'inline-block', width: 36, height: 36, border: '3px solid #e4e4e7', borderTopColor: '#09090b', borderRadius: '50%', animation: 'spin 0.8s linear infinite', marginBottom: 16 }} />
-          <p style={{ fontFamily: 'var(--font-sans, sans-serif)', color: '#71717a', fontSize: 14, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+        <div className="container glass-panel" style={{ maxWidth: 460, margin: '48px auto', padding: '44px 28px', borderRadius: 24 }}>
+          <div style={{ display: 'inline-block', width: 36, height: 36, border: '3px solid rgba(89, 70, 210, 0.16)', borderTopColor: '#5946D2', borderRadius: '50%', animation: 'spin 0.8s linear infinite', marginBottom: 16 }} />
+          <p style={{ fontFamily: 'var(--font-sans, sans-serif)', color: 'var(--mh-ink-muted)', fontSize: 13.5, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', margin: 0 }}>
             Loading Artifact Coordinates...
           </p>
           <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
@@ -118,30 +118,28 @@ export default function ProductDetailPage({ initialProduct = null }: ProductDeta
   if (!product) {
     return (
       <div className="product-page-root" style={{ minHeight: '60vh', padding: '96px 1.5rem', textAlign: 'center' }}>
-        <div className="container" style={{ maxWidth: 640, margin: '0 auto' }}>
+        <div className="container glass-panel" style={{ maxWidth: 640, margin: '0 auto', padding: '48px 32px', borderRadius: 26 }}>
           <span style={{ fontSize: 48, display: 'block', marginBottom: 16 }}>🪐</span>
-          <h1 style={{ fontFamily: 'var(--font-display, "Bebas Neue", sans-serif)', fontSize: 'clamp(32px, 5vw, 48px)', letterSpacing: '0.05em', color: '#09090b', margin: '0 0 12px 0' }}>
+          <h1 style={{ fontFamily: 'var(--font-display, "Bebas Neue", sans-serif)', fontSize: 'clamp(32px, 5vw, 48px)', letterSpacing: '0.05em', color: 'var(--mh-forest-deep)', margin: '0 0 12px 0' }}>
             ARTIFACT NOT FOUND
           </h1>
-          <p style={{ fontFamily: 'var(--font-sans, sans-serif)', fontSize: 15, color: '#71717a', lineHeight: 1.6, marginBottom: 32 }}>
+          <p style={{ fontFamily: 'var(--font-sans, sans-serif)', fontSize: 15, color: 'var(--mh-ink-muted)', lineHeight: 1.6, marginBottom: 32 }}>
             The requested 3D printed artifact could not be located in The Marshans catalog or may have been rotated into the archives.
           </p>
-          <div style={{ display: 'flex', gap: 16, justifyContent: 'center', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 14, justifyContent: 'center', flexWrap: 'wrap' }}>
             <a
               href="/shop"
+              className="btn btn-primary"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 height: 48,
                 padding: '0 28px',
-                background: '#09090b',
-                color: '#ffffff',
                 textDecoration: 'none',
                 fontSize: 13,
-                fontWeight: 600,
-                letterSpacing: '0.05em',
-                borderRadius: 4,
+                fontWeight: 700,
+                letterSpacing: '0.06em',
                 textTransform: 'uppercase'
               }}
             >
@@ -149,20 +147,17 @@ export default function ProductDetailPage({ initialProduct = null }: ProductDeta
             </a>
             <a
               href="/#home-carousel-section"
+              className="btn btn-outline"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 height: 48,
                 padding: '0 28px',
-                background: 'transparent',
-                color: '#09090b',
-                border: '1px solid #e4e4e7',
                 textDecoration: 'none',
                 fontSize: 13,
-                fontWeight: 600,
-                letterSpacing: '0.05em',
-                borderRadius: 4,
+                fontWeight: 700,
+                letterSpacing: '0.06em',
                 textTransform: 'uppercase'
               }}
             >

@@ -87,10 +87,26 @@ async function runCheckout({ pin, paymentMethod = 'upi' }) {
 
   const calls = installFetch((url) => {
     const u = new URL(url);
-    if (u.pathname.endsWith('/api/settings')) return { body: { success: true, data: { settings: { store_id: 2, shipping_fee: 5000 } } } };
+    if (u.pathname.endsWith('/api/marshans/shipping/quote')) {
+      return {
+        body: {
+          success: true,
+          data: {
+            pincode: pin,
+            serviceable: true,
+            shipping_fee_paise: 8000,
+            shipping_fee_rupees: 80,
+            cod_available: true,
+            cod_fee_paise: 4000,
+            cod_fee_rupees: 40,
+            rate_source: 'shiprocket'
+          }
+        }
+      };
+    }
     if (u.pathname.endsWith('/api/orders')) return { body: { success: true, data: { id: 77, order_number: 'MRS-77' } } };
     if (u.pathname.endsWith('/api/payments/create')) {
-      return { body: { success: true, data: { key_id: 'rzp_test_dummy', gateway_order_id: 'order_G1', amount: 605000, currency: 'INR', order_id: 77 } } };
+      return { body: { success: true, data: { key_id: 'rzp_test_dummy', gateway_order_id: 'order_G1', amount: 608000, currency: 'INR', order_id: 77 } } };
     }
     return { status: 404, body: { success: false, error: { message: `unexpected ${u.pathname}` } } };
   });
@@ -120,12 +136,12 @@ async function runCheckout({ pin, paymentMethod = 'upi' }) {
 
 const paths = (calls) => calls.map((c) => `${c.method} ${new URL(c.url).pathname}`);
 
-test('valid 6-digit PIN proceeds directly to order creation and Razorpay — no serviceability call', async () => {
-  const { calls, callsBeforeSubmit, razorpay } = await runCheckout({ pin: '521456' });
+test('valid 6-digit PIN uses Shiprocket quote API and proceeds to order creation and Razorpay — never Velocity', async () => {
+  const { calls, razorpay, tree } = await runCheckout({ pin: '521456' });
   const p = paths(calls);
 
-  assert.ok(!p.some((x) => x.includes('/serviceability')), `no serviceability request; got ${p.join(', ')}`);
-  assert.equal(calls.slice(0, callsBeforeSubmit).some((c) => c.method === 'POST'), false, 'entering the PIN triggers no request');
+  assert.ok(!p.some((x) => x.includes('/serviceability')), `must never call legacy Velocity serviceability; got ${p.join(', ')}`);
+  assert.ok(p.includes('POST /api/marshans/shipping/quote'), 'calls Store 2 Shiprocket quote API');
 
   const orderIdx = p.indexOf('POST /api/orders');
   const payIdx = p.indexOf('POST /api/payments/create');
@@ -140,25 +156,28 @@ test('valid 6-digit PIN proceeds directly to order creation and Razorpay — no 
   const rzp = razorpay.instances[0];
   assert.equal(rzp.opened, true, 'Razorpay Checkout opened');
   assert.equal(rzp.options.order_id, 'order_G1', 'uses backend gateway order');
-  assert.equal(rzp.options.amount, 605000, 'uses backend authoritative amount');
+  assert.equal(rzp.options.amount, 608000, 'uses backend authoritative ₹6,080 (608000 paise)');
   assert.equal(rzp.options.key, 'rzp_test_dummy');
   assert.equal(typeof rzp.options.handler, 'function', 'existing verification handler is wired');
+  assert.ok(!textOf(tree).includes('Standard Air Delivery'), 'obsolete Standard Air Delivery label absent');
 });
 
-test('valid PIN with Razorpay payment initiates checkout directly — no serviceability call', async () => {
+test('valid PIN with Razorpay payment initiates checkout with Shiprocket quote only', async () => {
   const { calls, razorpay } = await runCheckout({ pin: '521456' });
   const p = paths(calls);
   assert.ok(!p.some((x) => x.includes('/serviceability')));
+  assert.ok(p.includes('POST /api/marshans/shipping/quote'));
   assert.ok(p.includes('POST /api/orders'));
   assert.ok(p.includes('POST /api/payments/create'));
   assert.equal(razorpay.instances.length, 1);
 });
 
-test('invalid PIN is still rejected before any order, payment or serviceability request', async () => {
+test('invalid PIN is rejected before Shiprocket quote, order, or payment request', async () => {
   for (const pin of ['52145', '']) {
     const { calls, razorpay, tree } = await runCheckout({ pin });
     const p = paths(calls);
     assert.ok(!p.some((x) => x.includes('/serviceability')), pin);
+    assert.ok(!p.includes('POST /api/marshans/shipping/quote'), pin);
     assert.ok(!p.includes('POST /api/orders'), `no order for PIN "${pin}"`);
     assert.ok(!p.includes('POST /api/payments/create'));
     assert.equal(razorpay.instances.length, 0);

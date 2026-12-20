@@ -23,7 +23,7 @@ h1, h2, h3, .font-display {
   font-family: var(--font-display);
   font-size: clamp(38px, 5vw, 68px);
   letter-spacing: 0.05em;
-  color: #111111;
+  color: var(--cc-ink, #171820);
   text-transform: uppercase;
   margin-bottom: 8px;
 }
@@ -34,33 +34,33 @@ h1, h2, h3, .font-display {
   font-weight: 600;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: #71717a;
+  color: var(--cc-text-muted, #545666);
   margin-bottom: 24px;
 }
 
 /* Body and UI (Manrope) */
 body, p, input, select, textarea, button, .font-sans {
   font-family: var(--font-sans);
-  color: #18181b;
+  color: var(--cc-text, #171820);
 }
 
 /* Product Pricing Display */
 .price-display {
   font-family: var(--font-sans);
   font-weight: 800;
-  color: #09090b;
+  color: var(--cc-ink, #171820);
 }
 
 .price-display-large {
   font-family: var(--font-display);
   font-size: 36px;
   letter-spacing: 0.05em;
-  color: #09090b;
+  color: var(--cc-ink, #171820);
 }
 
 .price-compare {
   text-decoration: line-through;
-  color: #a1a1aa;
+  color: var(--cc-text-soft, #6E7082);
   font-size: 0.85em;
   margin-left: 8px;
 }

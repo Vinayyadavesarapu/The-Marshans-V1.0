@@ -1,11 +1,565 @@
 ---
-/**
- * THE MARSHANS — Customer-Facing Custom 3D Redirect
- *
- * Redirects directly to the Lady Justice signature product page.
- * Keeps existing bookmarks and routes working seamlessly while eliminating
- * unnecessary custom design and file uploading workflows from customer view.
- */
+import Layout from '../layouts/Layout.astro';
+import CollectionHero from '../components/react/collection/CollectionHero.tsx';
+import Custom3DStudio from '../components/react/Custom3DStudio.jsx';
+import IndustrialOrdersForm from '../components/react/IndustrialOrdersForm.tsx';
+import { CATEGORIES_CONFIG } from '../config/categoriesConfig';
+import { getLiveLadyJusticeVariants } from '../lib/api/customForge';
+import { isCustomForgeOnly } from '../config/launchMode';
+
+if (isCustomForgeOnly()) {
+  return Astro.redirect('/product/lady-justice/', 302);
+}
+
+const CUSTOM_FORGE_HERO_IMAGE = '/assets/categories/custom-forge/hero.webp';
 const LADY_JUSTICE_IMAGE = '/assets/products/custom-forge/name plate front.png';
-return Astro.redirect('/product/lady-justice/', 302);
+
+const customForgeCategory = {
+  ...CATEGORIES_CONFIG['custom-forge'],
+  heroImage: CUSTOM_FORGE_HERO_IMAGE,
+  heroImageSize: { width: 1774, height: 887 }
+};
+
+const { variants: ladyJusticeVariants } = await getLiveLadyJusticeVariants();
+
+const customForgeJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Service',
+  'name': 'Custom Forge — THE MARSHANS',
+  'provider': {
+    '@type': 'Organization',
+    'name': 'THE MARSHANS',
+    'url': 'https://themarshans.shop'
+  },
+  'serviceType': 'Custom 3D Printing & Bespoke Sculptural Editions',
+  'description': 'On-demand additive manufacturing and bespoke sculptural creations crafted with studio polymers and architectural balance.',
+  'url': 'https://themarshans.shop/custom-3d/'
+};
 ---
+
+<Layout
+  title="Custom Forge — On-Demand 3D Fabrication & Sculptures — THE MARSHANS"
+  description="Precision on-demand additive manufacturing, bespoke sculptural pieces, and architectural creations by THE MARSHANS."
+  canonical="https://themarshans.shop/custom-3d/"
+  image={CUSTOM_FORGE_HERO_IMAGE}
+  jsonLd={customForgeJsonLd}
+>
+  <div class="custom-forge-page">
+    <!-- SECTION 1: STATIC INNER-PAGE HERO BANNER -->
+    <CollectionHero client:load category={customForgeCategory} />
+
+    <!-- SECTION 2: INTERACTIVE CUSTOM 3D PRINTING STUDIO -->
+    <section class="cf-studio-section" id="custom-studio" aria-labelledby="cf-studio-heading">
+      <div class="container">
+        <div class="cf-head">
+          <span class="cf-badge">ON-DEMAND FABRICATION</span>
+          <h1 id="cf-studio-heading" class="cf-title">
+            Custom 3D Printing Studio
+          </h1>
+          <p class="cf-intro">
+            Upload your CAD model (.STL, .3MF, .OBJ, .STEP) or specify custom dimensions. Calculate instant volume, material weight estimates, and generate a live fabrication quote.
+          </p>
+        </div>
+
+        <Custom3DStudio client:load />
+      </div>
+    </section>
+
+    <!-- SECTION 3: CUSTOM FORGE FLAGSHIP SHOWCASE (Lady Justice — All 4 Sizes) -->
+    <section class="cf-landing-section" aria-labelledby="cf-landing-heading">
+      <div class="container">
+        <div class="cf-head">
+          <span class="cf-badge">CUSTOM FORGE FLAGSHIP</span>
+          <h2 id="cf-landing-heading" class="cf-title">
+            Bespoke 3D Sculptures
+          </h2>
+          <p class="cf-intro">
+            Welcome to THE MARSHANS Custom Forge. We combine advanced additive manufacturing with architectural finishing to create meaningful sculptural centerpieces crafted to order.
+          </p>
+        </div>
+
+        <div class="cf-feature-card">
+          <div class="cf-feature-media">
+            <div class="cf-media-frame">
+              <img
+                src={LADY_JUSTICE_IMAGE}
+                alt="Lady Justice Statue — THE MARSHANS Custom Forge"
+                width="480"
+                height="620"
+                class="cf-sculpture-img"
+                loading="eager"
+                decoding="async"
+              />
+              <span class="cf-edition-pill">SIGNATURE EDITION</span>
+            </div>
+          </div>
+
+          <div class="cf-feature-content">
+            <div class="cf-product-meta">
+              <span class="cf-category-eyebrow">CUSTOM FORGE · BESPOKE EDITION</span>
+              <h3 class="cf-product-name">LADY JUSTICE</h3>
+              <p class="cf-product-tagline">
+                A symbol of truth, fairness and justice. Thoughtfully crafted to bring meaning and character to your chamber, gallery, or study.
+              </p>
+            </div>
+
+            <!-- Size Editions & Live Pricing Table (All 4 Sizes) -->
+            <div class="cf-sizes-block">
+              <h4 class="cf-block-title">Available Size Editions &amp; Pricing</h4>
+              <div class="cf-sizes-grid">
+                {ladyJusticeVariants.map((v) => (
+                  <div class="cf-size-card">
+                    <div class="cf-size-top">
+                      <strong class="cf-size-label">{v.sizeLabel}</strong>
+                      <span class="cf-size-height">{v.heightMm} mm{v.weightLabel ? ` • ${v.weightLabel}` : ''}</span>
+                    </div>
+                    <div class="cf-size-price">
+                      <span>₹{v.price.toLocaleString('en-IN')}</span>
+                      <small class="cf-tax-note">incl. GST</small>
+                    </div>
+                    <p class="cf-size-desc">{v.description}</p>
+                    <span class={`cf-custom-badge ${v.customModeAllowed ? 'eligible' : 'standard'}`}>
+                      {v.customModeAllowed ? '✓ Custom Mode Available' : 'Standard Edition'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <!-- Custom Mode Highlights -->
+            <div class="cf-customization-explainer">
+              <div class="cf-explainer-head">
+                <span class="cf-sparkle-icon">✦</span>
+                <strong class="cf-explainer-title">Personalized Nameplate Customization</strong>
+              </div>
+              <p class="cf-explainer-text">
+                The 1-foot, 1.5-feet, and 2-feet editions feature our signature <strong>Custom Mode</strong>. Configure a personalized 3D-printed plaque mounted seamlessly to the pedestal:
+              </p>
+              <ul class="cf-features-list">
+                <li><strong>Recipient / Honor Name:</strong> Up to 35 characters engraved with crisp fidelity.</li>
+                <li><strong>Designation or Chamber:</strong> Up to 50 characters (or enter <em>NIL</em>).</li>
+                <li><strong>Material Options:</strong> Vinyl Sticker, Precision Polymer (Plastic), or MDF Engraving (Wooden Board).</li>
+                <li><strong>All-Inclusive Pricing:</strong> All stated prices include GST and Store 2 fulfillment guarantees.</li>
+              </ul>
+            </div>
+
+            <!-- Action CTA -->
+            <div class="cf-cta-row">
+              <a href="/product/lady-justice/" class="cf-primary-cta">
+                <span>Customize &amp; Order Lady Justice</span>
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="4" y1="10" x2="16" y2="10" />
+                  <polyline points="11 5 16 10 11 15" />
+                </svg>
+              </a>
+              <span class="cf-cta-caption">Explore all 4 sizes (6 in, 1 ft, 1.5 ft, 2 ft), preview custom nameplate, and configure your piece.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: ENTERPRISE / INDUSTRIAL 3D PRINTING INQUIRY -->
+    <IndustrialOrdersForm client:load />
+  </div>
+</Layout>
+
+<style is:global>
+  :root {
+    --page-bg: #F4F0E8;
+  }
+
+  .custom-forge-page {
+    width: 100%;
+    background: transparent;
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    overflow-x: hidden;
+    font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
+    margin-top: calc(-1 * var(--site-nav-h, 88px));
+  }
+
+  /* Extended Cinematic Hero for Custom Forge */
+  .custom-forge-page .collection-hero-banner {
+    width: 100%;
+    height: clamp(520px, 38vw, 560px);
+    max-height: 560px;
+    position: relative;
+    overflow: hidden;
+    background: transparent;
+  }
+
+  .custom-forge-page .collection-hero-banner-img {
+    width: 100%;
+    height: 100%;
+    max-height: none !important;
+    object-fit: cover !important;
+    object-position: center 10% !important;
+  }
+
+  @media (max-width: 768px) {
+    .custom-forge-page .collection-hero-banner {
+      height: clamp(360px, 95vw, 400px);
+      max-height: 400px;
+    }
+
+    .custom-forge-page .collection-hero-banner-img {
+      object-position: 15% 10% !important;
+    }
+  }
+
+  .cf-studio-section {
+    position: relative;
+    padding: clamp(3rem, 5vw, 4.5rem) 0 3rem;
+    background: transparent;
+    border-bottom: 1px solid rgba(20, 37, 26, 0.08);
+  }
+
+  .cf-landing-section {
+    position: relative;
+    padding: clamp(3rem, 5vw, 5rem) 0 clamp(4rem, 6vw, 6rem);
+    background: transparent;
+  }
+
+  .container {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 1.5rem;
+    box-sizing: border-box;
+  }
+
+  .cf-head {
+    max-width: 720px;
+    margin: 0 auto clamp(2.5rem, 4vw, 3.5rem);
+    text-align: center;
+  }
+
+  .cf-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #FFFFFF;
+    background: #5946D2;
+    box-shadow: 0 6px 16px -4px rgba(89, 70, 210, 0.36);
+    padding: 5px 14px;
+    border-radius: 9999px;
+    margin-bottom: 0.85rem;
+  }
+
+  .cf-title {
+    margin: 0 0 1rem;
+    font-size: clamp(32px, 4.5vw, 52px);
+    font-weight: 850;
+    letter-spacing: -0.03em;
+    color: #171820;
+    line-height: 1.1;
+    text-transform: uppercase;
+  }
+
+  .cf-intro {
+    font-size: clamp(15px, 1.25vw, 17px);
+    line-height: 1.65;
+    color: #545666;
+    margin: 0;
+  }
+
+  /* Feature Card Presentation */
+  .cf-feature-card {
+    background:
+      radial-gradient(54% 62% at 14% 20%, rgba(89, 70, 210, 0.06), transparent 72%),
+      radial-gradient(50% 60% at 88% 85%, rgba(185, 168, 245, 0.14), transparent 72%),
+      var(--glass-surface-card);
+    backdrop-filter: var(--glass-blur-md);
+    -webkit-backdrop-filter: var(--glass-blur-md);
+    border: var(--glass-rim);
+    border-radius: 26px;
+    padding: clamp(1.5rem, 3.5vw, 3rem);
+    box-shadow: var(--glass-shadow-card);
+    display: grid;
+    grid-template-columns: 420px 1fr;
+    gap: clamp(2rem, 4vw, 4rem);
+    align-items: center;
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .cf-feature-card {
+      background: #FFFFFF;
+    }
+  }
+
+  .cf-feature-media {
+    display: flex;
+    justify-content: center;
+  }
+
+  .cf-media-frame {
+    position: relative;
+    width: 100%;
+    max-width: 380px;
+    background: #FFFFFF;
+    border: 1px solid #D8D1C6;
+    border-radius: 20px;
+    padding: 2.5rem 1.5rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    box-shadow: inset 0 1px 0 #ffffff, 0 12px 26px -10px rgba(23, 24, 32, 0.1);
+  }
+
+  .cf-sculpture-img {
+    width: 100%;
+    max-width: 280px;
+    height: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 14px 28px rgba(23, 24, 32, 0.16));
+    transition: transform 0.4s ease;
+  }
+
+  .cf-feature-card:hover .cf-sculpture-img {
+    transform: scale(1.02) rotate(-0.5deg);
+  }
+
+  .cf-edition-pill {
+    margin-top: 1.25rem;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    color: #171820;
+    background: #C8E66B;
+    padding: 5px 14px;
+    border-radius: 9999px;
+    box-shadow: 0 4px 10px rgba(23, 24, 32, 0.08);
+  }
+
+  /* Content Column */
+  .cf-feature-content {
+    display: flex;
+    flex-direction: column;
+    gap: 1.75rem;
+  }
+
+  .cf-category-eyebrow {
+    display: block;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #5946D2;
+    margin-bottom: 0.5rem;
+  }
+
+  .cf-product-name {
+    margin: 0 0 0.75rem;
+    font-size: clamp(28px, 3.5vw, 40px);
+    font-weight: 850;
+    letter-spacing: -0.025em;
+    color: #171820;
+  }
+
+  .cf-product-tagline {
+    font-size: 15px;
+    line-height: 1.6;
+    color: #545666;
+    margin: 0;
+  }
+
+  /* Sizes Block */
+  .cf-sizes-block {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .cf-block-title {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #171820;
+  }
+
+  .cf-sizes-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .cf-size-card {
+    background: #F4F0E8;
+    border: 1px solid #D8D1C6;
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .cf-size-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .cf-size-label {
+    font-size: 13px;
+    font-weight: 800;
+    color: #171820;
+  }
+
+  .cf-size-height {
+    font-size: 11px;
+    color: #71717a;
+  }
+
+  .cf-size-price {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    font-size: 15px;
+    font-weight: 850;
+    color: #5946D2;
+  }
+
+  .cf-tax-note {
+    font-size: 10px;
+    font-weight: 600;
+    color: #545666;
+  }
+
+  .cf-size-desc {
+    font-size: 11px;
+    line-height: 1.4;
+    color: #545666;
+    margin: 4px 0 6px;
+    flex: 1;
+  }
+
+  .cf-custom-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 6px;
+    width: fit-content;
+  }
+
+  .cf-custom-badge.eligible {
+    background: #C8E66B;
+    color: #171820;
+  }
+
+  .cf-custom-badge.standard {
+    background: #F4F0E8;
+    color: #545666;
+  }
+
+  /* Customization Explainer */
+  .cf-customization-explainer {
+    background: #F4F0E8;
+    border: 1px solid #D8D1C6;
+    border-radius: 14px;
+    padding: 16px;
+  }
+
+  .cf-explainer-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .cf-sparkle-icon {
+    color: #5946D2;
+    font-size: 14px;
+  }
+
+  .cf-explainer-title {
+    font-size: 13px;
+    font-weight: 800;
+    color: #171820;
+  }
+
+  .cf-explainer-text {
+    font-size: 13px;
+    line-height: 1.5;
+    color: #545666;
+    margin: 0 0 10px;
+  }
+
+  .cf-features-list {
+    margin: 0;
+    padding-left: 1.25rem;
+    font-size: 12px;
+    line-height: 1.6;
+    color: #171820;
+  }
+
+  .cf-features-list li {
+    margin-bottom: 2px;
+  }
+
+  /* CTA Row */
+  .cf-cta-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .cf-primary-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: #5946D2;
+    color: #ffffff;
+    text-decoration: none;
+    padding: 14px 28px;
+    border-radius: 9999px;
+    font-size: 15px;
+    font-weight: 750;
+    letter-spacing: 0.02em;
+    transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+    box-shadow: 0 10px 24px -10px rgba(89, 70, 210, 0.45);
+    width: fit-content;
+  }
+
+  .cf-primary-cta:hover {
+    background: #233c2c;
+    transform: translateY(-2px);
+  }
+
+  .cf-cta-caption {
+    font-size: 12px;
+    color: #71717a;
+  }
+
+  @media (max-width: 960px) {
+    .cf-feature-card {
+      grid-template-columns: 1fr;
+      text-align: center;
+    }
+    .cf-feature-content {
+      align-items: center;
+    }
+    .cf-custom-badge {
+      margin: 0 auto;
+    }
+    .cf-features-list {
+      text-align: left;
+    }
+    .cf-primary-cta {
+      width: 100%;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .cf-sizes-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

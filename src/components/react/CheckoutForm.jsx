@@ -4,16 +4,16 @@ import {
   clearCart,
   getCartSummary,
   getBackendCart,
-  syncCustomForgeCartPrices,
-  isCustomerAuthenticated,
-  getShippingPolicy,
-  getCachedShippingPolicy
+  syncCustomForgeCartPrices
 } from '../../lib/api/cart';
 import { createOrder } from '../../lib/api/orders';
 import {
   createPaymentOrder,
   verifyPaymentSignature,
-  loadRazorpayCheckoutScript
+  loadRazorpayCheckoutScript,
+  createMarshansDirectOrder,
+  createMarshansGuestPayment,
+  verifyMarshansGuestPayment
 } from '../../lib/api/payments';
 import {
   createCustomForgeOrderApi,
@@ -23,7 +23,10 @@ import {
 import {
   sanitizePincodeInput,
   isValidPincode,
-  SERVICEABILITY_MESSAGES
+  SERVICEABILITY_MESSAGES,
+  fetchShiprocketQuote,
+  getShippingPolicy,
+  getCachedShippingPolicy
 } from '../../lib/api/shipping';
 import { resolveImageUrl } from '../../lib/utils/media';
 import { buildOrderPayload, CheckoutPayloadError } from '../../lib/api/checkoutPayload';
@@ -35,13 +38,14 @@ import {
   calculateCouponDiscount,
   normalizeCoupon
 } from '../../lib/api/coupons';
-import { SAVED_ADDRESS_KEY } from '../../lib/session/cache';
-import { getSavedAddresses, getActiveAddress, selectAddress } from '../../lib/session/addresses';
+import { selectAddress } from '../../lib/session/addresses';
+import { fetchCustomerAddresses, createCustomerAddress } from '../../lib/api/addresses';
 import { onAuthStateChange } from '../../lib/firebase/client';
+
+let latestQuoteSeq = 0;
 
 export default function CheckoutForm() {
   const [items, setItems] = useState([]);
-  const [shippingPolicy, setShippingPolicy] = useState(getCachedShippingPolicy());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('razorpay');
@@ -52,6 +56,13 @@ export default function CheckoutForm() {
   const [couponInput, setCouponInput] = useState('');
   const [couponLoading, setCouponLoading] = useState(false);
   const [couponError, setCouponError] = useState('');
+  const [authUser, setAuthUser] = useState(null);
+  const [isGuestUser, setIsGuestUser] = useState(false);
+  const [saveAddressToAccount, setSaveAddressToAccount] = useState(true);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [liveQuote, setLiveQuote] = useState(null);
+  const [quoteTriggerCount, setQuoteTriggerCount] = useState(0);
+  const [shippingPolicy, setShippingPolicy] = useState(getCachedShippingPolicy());
 
   const [formData, setFormData] = useState({
     email: '',
@@ -74,16 +85,6 @@ export default function CheckoutForm() {
       }
     }).catch(() => {});
 
-    // Fetch authoritative backend shipping policy
-    getShippingPolicy().then((policy) => {
-      if (policy) setShippingPolicy(policy);
-    }).catch(console.error);
-
-    const handlePolicyUpdate = (e) => {
-      if (e.detail) setShippingPolicy(e.detail);
-    };
-    window.addEventListener('marshans:shipping-policy-updated', handlePolicyUpdate);
-
     const handleCouponUpdate = (e) => {
       setAppliedCoupon(e.detail ? normalizeCoupon(e.detail) : null);
       setPendingOrder(null);
@@ -101,6 +102,8 @@ export default function CheckoutForm() {
 
     const unsub = onAuthStateChange((user) => {
       if (user) {
+        setAuthUser(user);
+        setIsGuestUser(false);
         setFormData((prev) => ({
           ...prev,
           email: user.email || prev.email,
@@ -111,36 +114,43 @@ export default function CheckoutForm() {
             setItems(res.items);
           }
         }).catch(console.error);
+        fetchCustomerAddresses().then((dbAddrs) => {
+          if (Array.isArray(dbAddrs)) {
+            setSavedAddresses(dbAddrs);
+            const active = dbAddrs.find((a) => a.isDefault) || dbAddrs[0] || null;
+            if (active) {
+              setSelectedAddressId(active.id);
+              setFormData((prev) => ({
+                ...prev,
+                fullName: prev.fullName || active.fullName || '',
+                phone: prev.phone || active.phone || '',
+                addressLine1: prev.addressLine1 || active.addressLine1 || '',
+                addressLine2: prev.addressLine2 || active.addressLine2 || '',
+                city: prev.city || active.city || '',
+                state: prev.state || active.state || '',
+                postalCode: prev.postalCode || sanitizePincodeInput(active.postalCode || '')
+              }));
+            }
+          }
+        }).catch(() => {});
       } else {
-        window.location.href = '/login?redirect=/checkout';
+        setAuthUser(null);
+        setIsGuestUser(true);
+        setSavedAddresses([]);
+        setSelectedAddressId(null);
       }
     });
 
-    try {
-      const addressList = getSavedAddresses();
-      setSavedAddresses(addressList);
-      const active = getActiveAddress();
-      if (active) {
-        setSelectedAddressId(active.id);
-        setFormData((prev) => ({
-          ...prev,
-          fullName: active.fullName || prev.fullName,
-          phone: active.phone || prev.phone,
-          addressLine1: active.addressLine1 || prev.addressLine1,
-          addressLine2: active.addressLine2 || prev.addressLine2,
-          city: active.city || prev.city,
-          state: active.state || prev.state,
-          postalCode: active.postalCode || prev.postalCode
-        }));
-      }
-    } catch {}
+    // Fetch authoritative backend shipping policy (/api/settings) for pending-PIN display parity
+    getShippingPolicy().then((policy) => {
+      if (policy) setShippingPolicy(policy);
+    }).catch(() => {});
 
     // Pre-load Razorpay script in background for instant checkout response
     loadRazorpayCheckoutScript().catch(() => {});
 
     return () => {
       unsub();
-      window.removeEventListener('marshans:shipping-policy-updated', handlePolicyUpdate);
       window.removeEventListener('marshans:coupon-updated', handleCouponUpdate);
       window.removeEventListener('marshans:cart-updated', handleCartUpdate);
     };
@@ -148,10 +158,84 @@ export default function CheckoutForm() {
 
   const summary = getCartSummary(items, shippingPolicy);
   const grossSubtotal = Math.max(0, Number(summary.subtotal) || 0);
+  const totalCartQty = items.reduce((s, it) => s + (Number(it.quantity) || 1), 0);
+  const hasCustomForgeItem = items.some((it) => Boolean(it.options?.is_custom_forge));
   const couponDiscount = calculateCouponDiscount(appliedCoupon, grossSubtotal);
-  const shippingFee = Math.max(0, Number(summary.shipping) || 0);
+  const cleanCurrentPin = sanitizePincodeInput(formData.postalCode);
+  const isServiceable = Boolean(liveQuote && liveQuote.success && liveQuote.serviceable && liveQuote.pincode === cleanCurrentPin);
+  const isCodAvailable = Boolean(isServiceable && liveQuote.cod_available);
+  const policyShippingRupees = Math.max(0, Number(shippingPolicy?.standardFee ?? 80));
+  const shippingFee = isServiceable ? Math.max(0, Number(liveQuote.shipping_fee_rupees) || 0) : null;
+  const effectiveShippingRupees = shippingFee !== null ? shippingFee : (items.length > 0 ? policyShippingRupees : 0);
+  const codFee = (paymentMethod === 'COD' && isCodAvailable)
+    ? Math.max(0, Number(liveQuote.cod_fee_rupees) || 0)
+    : 0;
   const netMerchandise = Math.max(0, grossSubtotal - couponDiscount);
-  const finalPayableTotal = Math.max(0, netMerchandise + shippingFee);
+  const finalPayableTotal = Math.max(0, netMerchandise + effectiveShippingRupees + codFee);
+
+  const handleCheckDeliveryQuote = async (pinOverride, stateOverride, itemsOverride) => {
+    const targetPin = sanitizePincodeInput(pinOverride !== undefined ? pinOverride : formData.postalCode);
+    const activeItems = itemsOverride || items;
+    if (!isValidPincode(targetPin)) {
+      const invalidRes = { success: false, available: false, pincode: targetPin, serviceable: false, cod_available: false, error_type: 'invalid_pin', error: SERVICEABILITY_MESSAGES.invalid_pin };
+      setLiveQuote(invalidRes);
+      return invalidRes;
+    }
+    const reqId = ++latestQuoteSeq;
+    setQuoteLoading(true);
+    setError('');
+    const activeSubtotal = activeItems.reduce((s, it) => s + ((Number(it.price) || 0) * (Number(it.quantity) || 1)), 0);
+    const cfItems = activeItems.filter((it) => it.options?.is_custom_forge).map((it) => {
+      const isCustom = Boolean(it.options?.custom_mode_enabled);
+      return {
+        variant_id: resolveVariantNumericId(it.options?.variant_numeric_id || it.options?.variant_id || it.productId),
+        variant_sku: it.sku || undefined,
+        weight_grams: it.options?.weight_grams || it.options?.weightGrams || undefined,
+        quantity: Number(it.quantity) || 1,
+        custom_mode: isCustom ? 1 : 0,
+        customization: isCustom ? {
+          customer_name: it.options?.custom_name || '',
+          customer_designation: it.options?.custom_designation || 'NIL',
+          second_customer_name: it.options?.custom_second_name || null,
+          second_customer_designation: it.options?.custom_second_designation || null,
+          nameplate_material: it.options?.nameplate_material || 'Vinyl'
+        } : null
+      };
+    });
+    const retItems = activeItems
+      .filter((it) => !it.options?.is_custom_forge)
+      .map((it) => ({
+        product_id: Number(it.marshansProductId || it.productId),
+        quantity: Number(it.quantity) || 1,
+        price: Number(it.price) || 0
+      }))
+      .filter((it) => Number.isFinite(it.product_id) && it.product_id > 0);
+
+    const q = await fetchShiprocketQuote({
+      pincode: targetPin,
+      state: stateOverride !== undefined ? stateOverride : formData.state,
+      items: retItems.length > 0 ? retItems : undefined,
+      customForgeItems: cfItems.length > 0 ? cfItems : undefined,
+      subtotalPaise: Math.round(activeSubtotal * 100),
+      allowCod: true
+    });
+    if (reqId !== latestQuoteSeq) {
+      return q;
+    }
+    setQuoteLoading(false);
+    setLiveQuote(q);
+    if (!q.success || !q.serviceable || !q.cod_available) {
+      setPaymentMethod((prev) => (prev === 'COD' ? 'razorpay' : prev));
+    }
+    return q;
+  };
+
+  useEffect(() => {
+    const cleanPin = sanitizePincodeInput(formData.postalCode);
+    if (items.length > 0 && isValidPincode(cleanPin)) {
+      handleCheckDeliveryQuote(cleanPin, formData.state, items);
+    }
+  }, [formData.postalCode, selectedAddressId, quoteTriggerCount, items.length, totalCartQty, grossSubtotal]);
 
   // Auto-remove coupon if cart drops below required minimum spend
   useEffect(() => {
@@ -198,6 +282,7 @@ export default function CheckoutForm() {
   };
 
   const handleSelectSavedAddress = (addr) => {
+    const sanitizedPin = sanitizePincodeInput(addr.postalCode || '');
     setSelectedAddressId(addr.id);
     selectAddress(addr.id);
     setFormData((prev) => ({
@@ -208,9 +293,11 @@ export default function CheckoutForm() {
       addressLine2: addr.addressLine2 || '',
       city: addr.city || '',
       state: addr.state || '',
-      postalCode: addr.postalCode || ''
+      postalCode: sanitizedPin
     }));
     setPendingOrder(null);
+    setLiveQuote(null);
+    setQuoteTriggerCount((c) => c + 1);
   };
 
   const handleUseNewAddress = () => {
@@ -224,12 +311,14 @@ export default function CheckoutForm() {
       postalCode: ''
     }));
     setPendingOrder(null);
+    setLiveQuote(null);
   };
 
   const handleChange = (e) => {
     const { name } = e.target;
     const value = name === 'postalCode' ? sanitizePincodeInput(e.target.value) : e.target.value;
     setFormData({ ...formData, [name]: value });
+    if (name === 'postalCode') setLiveQuote(null);
     setPendingOrder(null);
   };
 
@@ -247,20 +336,230 @@ export default function CheckoutForm() {
       return;
     }
 
-    // Velocity serviceability is temporarily bypassed at checkout: a valid 6-digit PIN proceeds straight to
-    // order creation and payment. (The backend serviceability endpoint and shipping.ts client remain in place.)
     if (!isValidPincode(formData.postalCode)) {
       setError(SERVICEABILITY_MESSAGES.invalid_pin);
       return;
     }
 
+    const cleanPin = sanitizePincodeInput(formData.postalCode);
+    let activeQuote = (liveQuote && liveQuote.pincode === cleanPin) ? liveQuote : null;
+    if (!activeQuote) {
+      activeQuote = await handleCheckDeliveryQuote(cleanPin, formData.state, items);
+    }
+
+    if (!activeQuote || !activeQuote.success || !activeQuote.serviceable) {
+      setError(activeQuote?.error || SERVICEABILITY_MESSAGES.not_serviceable);
+      return;
+    }
+
+    const isCodSelected = String(paymentMethod || '').toUpperCase() === 'COD';
+    if (isCodSelected && !activeQuote.cod_available) {
+      setPaymentMethod('razorpay');
+      setError('Cash on Delivery is unavailable for this PIN code. Please pay online with Razorpay.');
+      return;
+    }
+
+    const resolvedShippingRupees = Math.max(0, Number(activeQuote.shipping_fee_rupees) || 0);
+    const resolvedCodRupees = (isCodSelected && activeQuote.cod_available)
+      ? Math.max(0, Number(activeQuote.cod_fee_rupees) || 0)
+      : 0;
+    const submitPayableTotal = Math.max(0, netMerchandise + resolvedShippingRupees + resolvedCodRupees);
+
     setLoading(true);
 
-    const hasCustomForgeItem = items.some(it => it.options?.is_custom_forge);
+    const buildDirectOrderBody = (targetMethod) => {
+      const addr1 = (formData.addressLine1 || '').trim();
+      const addr2 = (formData.addressLine2 || '').trim();
+      const cfItems = items.filter((it) => it.options?.is_custom_forge);
+      const retItems = items.filter((it) => !it.options?.is_custom_forge);
+      const numericAddrId = selectedAddressId && selectedAddressId !== 'custom' && /^\d+$/.test(String(selectedAddressId))
+        ? Number(selectedAddressId)
+        : undefined;
+
+      return {
+        customer_email: (formData.email || '').trim(),
+        customer_name: (formData.fullName || '').trim(),
+        customer_phone: (formData.phone || '').trim(),
+        address_id: numericAddrId,
+        save_address: Boolean(authUser && saveAddressToAccount),
+        coupon_code: appliedCoupon?.code || undefined,
+        payment_method: targetMethod,
+        shipping_address: {
+          name: (formData.fullName || '').trim(),
+          phone: (formData.phone || '').trim(),
+          email: (formData.email || '').trim(),
+          address: addr2 ? `${addr1}, ${addr2}` : addr1,
+          addressLine1: addr1,
+          addressLine2: addr2,
+          city: (formData.city || '').trim(),
+          state: (formData.state || '').trim(),
+          pincode: (formData.postalCode || '').trim(),
+          country: 'India'
+        },
+        ...(cfItems.length > 0 ? {
+          custom_forge_items: cfItems.map((it) => {
+            const numId = resolveVariantNumericId(it.options?.variant_numeric_id || it.options?.variant_id || it.productId);
+            const isItemCustom = Boolean(it.options?.custom_mode_enabled);
+            return {
+              variant_id: numId,
+              variant_sku: it.sku,
+              quantity: Number(it.quantity) || 1,
+              custom_mode: isItemCustom ? 1 : 0,
+              customization: {
+                customer_name: isItemCustom ? (it.options?.custom_name || '') : null,
+                customer_designation: isItemCustom ? (it.options?.custom_designation || 'NIL') : null,
+                second_customer_name: isItemCustom ? (it.options?.custom_second_name || null) : null,
+                second_customer_designation: isItemCustom ? (it.options?.custom_second_designation || null) : null,
+                nameplate_material: isItemCustom ? (it.options?.nameplate_material || 'Vinyl') : 'Vinyl'
+              }
+            };
+          })
+        } : {
+          items: retItems.map((it) => ({
+            product_id: Number(it.marshansProductId || it.productId),
+            quantity: Number(it.quantity) || 1
+          }))
+        })
+      };
+    };
 
     try {
+      // Save/deduplicate newly typed address to customer DB when authenticated
+      if (authUser && saveAddressToAccount && (!selectedAddressId || selectedAddressId === 'custom')) {
+        createCustomerAddress({
+          label: 'Home',
+          fullName: (formData.fullName || '').trim(),
+          phone: (formData.phone || '').trim(),
+          addressLine1: (formData.addressLine1 || '').trim(),
+          addressLine2: (formData.addressLine2 || '').trim(),
+          city: (formData.city || '').trim(),
+          state: (formData.state || '').trim(),
+          postalCode: (formData.postalCode || '').trim(),
+          isDefault: savedAddresses.length === 0
+        }).catch(() => {});
+      }
+
       // -------------------------------------------------------------
-      // CUSTOM FORGE DEDICATED CHECKOUT FLOW
+      // COD CHECKOUT FLOW (Guest + Logged-in, Retail + Custom Forge)
+      // OR GUEST ONLINE CHECKOUT FLOW (/api/marshans/checkout/order)
+      // -------------------------------------------------------------
+      if (isCodSelected || isGuestUser) {
+        let orderId;
+        let orderNumber;
+        let guestToken = '';
+        let authRupees = submitPayableTotal;
+
+        if (!isCodSelected && pendingOrder && pendingOrder.isGuestDirect && pendingOrder.orderId) {
+          orderId = pendingOrder.orderId;
+          orderNumber = pendingOrder.orderNumber;
+          guestToken = pendingOrder.guestToken || '';
+        } else {
+          const directRes = await createMarshansDirectOrder(buildDirectOrderBody(isCodSelected ? 'COD' : 'ONLINE'));
+          if (!directRes.success || !directRes.data) {
+            setError(directRes.error || 'Failed to place order. Please review your details and try again.');
+            setLoading(false);
+            return;
+          }
+
+          const created = directRes.data;
+          orderId = created.order_id || created.id;
+          orderNumber = created.order_number;
+          guestToken = created.guest_order_token || '';
+          authRupees = created.total_price_paise ? Math.round(created.total_price_paise / 100) : submitPayableTotal;
+          if (!isCodSelected) {
+            setPendingOrder({ orderId, orderNumber, guestToken, isGuestDirect: true });
+          }
+        }
+
+        if (guestToken && typeof window !== 'undefined' && window.sessionStorage) {
+          try { window.sessionStorage.setItem(`marshans_guest_token_${orderNumber}`, guestToken); } catch {}
+        }
+
+        if (isCodSelected) {
+          clearCart();
+          clearAppliedCoupon();
+          setPendingOrder(null);
+          const tokenQs = guestToken ? `&guestToken=${encodeURIComponent(guestToken)}` : '';
+          window.location.href = `/order-confirmation?orderNumber=${encodeURIComponent(orderNumber)}&total=${authRupees}${tokenQs}`;
+          return;
+        }
+
+        const scriptReady = await loadRazorpayCheckoutScript();
+        if (!scriptReady || typeof window === 'undefined' || !window.Razorpay) {
+          setError('Unable to initialize secure payment gateway. Please check your connection.');
+          setLoading(false);
+          return;
+        }
+
+        const payInit = await createMarshansGuestPayment(orderId, guestToken);
+        if (!payInit.success) {
+          setError(payInit.error || 'Failed to initiate payment session.');
+          setLoading(false);
+          return;
+        }
+
+        const rzpKey = payInit.key_id || (typeof window !== 'undefined' && window.__PUBLIC_RAZORPAY_KEY_ID__) || import.meta.env.PUBLIC_RAZORPAY_KEY_ID;
+        if (!rzpKey) {
+          setError('Payment gateway configuration is missing. Please contact customer support.');
+          setLoading(false);
+          return;
+        }
+
+        const rzp = new window.Razorpay({
+          key: rzpKey,
+          amount: payInit.amount,
+          currency: payInit.currency || 'INR',
+          name: 'THE MARSHANS',
+          description: `Order #${orderNumber}`,
+          order_id: payInit.gateway_order_id,
+          prefill: {
+            name: (formData.fullName || '').trim(),
+            email: (formData.email || '').trim(),
+            contact: (formData.phone || '').trim()
+          },
+          ...(payInit.checkout_config_id ? { checkout_config_id: payInit.checkout_config_id } : {}),
+          modal: {
+            ondismiss: () => {
+              setLoading(false);
+              setError('Payment window was closed before completion. You can retry payment below.');
+            }
+          },
+          handler: async (response) => {
+            try {
+              setLoading(true);
+              const vRes = await verifyMarshansGuestPayment({
+                order_id: orderId,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+                guest_order_token: guestToken
+              });
+              if (vRes.success && vRes.payment_status === 'paid') {
+                clearCart();
+                clearAppliedCoupon();
+                setPendingOrder(null);
+                const tokenQs = guestToken ? `&guestToken=${encodeURIComponent(guestToken)}` : '';
+                window.location.href = `/order-confirmation?orderNumber=${encodeURIComponent(orderNumber)}&paymentId=${encodeURIComponent(response.razorpay_payment_id)}&total=${authRupees}${tokenQs}`;
+              } else {
+                setError(vRes.error || 'Payment verification failed.');
+              }
+            } catch {
+              setError('Payment verification failed.');
+            } finally {
+              setLoading(false);
+            }
+          }
+        });
+        rzp.on('payment.failed', (resp) => {
+          setLoading(false);
+          setError(resp.error?.description || 'Payment failed. Please retry.');
+        });
+        rzp.open();
+        return;
+      }
+
+      // -------------------------------------------------------------
+      // CUSTOM FORGE DEDICATED CHECKOUT FLOW (Authenticated Prepaid)
       // -------------------------------------------------------------
       if (hasCustomForgeItem) {
         const cfItems = items.filter(it => it.options?.is_custom_forge);
@@ -356,6 +655,8 @@ export default function CheckoutForm() {
                 name: (formData.fullName || '').trim(),
                 phone: (formData.phone || '').trim(),
                 address: fullAddress,
+                addressLine1: line1,
+                ...(line2 ? { addressLine2: line2 } : {}),
                 city: (formData.city || '').trim(),
                 state: (formData.state || '').trim(),
                 pincode: (formData.postalCode || '').trim(),
@@ -389,7 +690,7 @@ export default function CheckoutForm() {
             clearCart();
             clearAppliedCoupon();
             setPendingOrder(null);
-            window.location.href = `/order-confirmation?orderNumber=${encodeURIComponent(orderNumber)}&total=${finalPayableTotal}`;
+            window.location.href = `/order-confirmation?orderNumber=${encodeURIComponent(orderNumber)}&total=${submitPayableTotal}`;
             return;
           }
 
@@ -437,7 +738,7 @@ export default function CheckoutForm() {
                   clearCart();
                   clearAppliedCoupon();
                   setPendingOrder(null);
-                  window.location.href = `/order-confirmation?orderNumber=${encodeURIComponent(orderNumber)}&paymentId=${encodeURIComponent(response.razorpay_payment_id)}&total=${finalPayableTotal}`;
+                  window.location.href = `/order-confirmation?orderNumber=${encodeURIComponent(orderNumber)}&paymentId=${encodeURIComponent(response.razorpay_payment_id)}&total=${submitPayableTotal}`;
                 } else {
                   setError(verifyRes.error || 'Payment signature verification failed.');
                 }
@@ -599,13 +900,20 @@ export default function CheckoutForm() {
       <div className="checkout-form-column">
         {error && <div className="checkout-error-banner">{error}</div>}
 
-        <form onSubmit={handleSubmit} className="checkout-core-form">
+        <form id="checkout-order-form" onSubmit={handleSubmit} className="checkout-core-form">
           {/* Step 1: Collector Contact */}
           <div className="checkout-section-card">
             <div className="card-sec-header">
               <span className="step-badge">1</span>
               <h3>Contact Credentials</h3>
             </div>
+
+            {isGuestUser && (
+              <div className="guest-checkout-banner" style={{ marginBottom: '14px', padding: '10px 14px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', fontSize: '13px', color: '#334155', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                <span>Checking out as <strong>Guest</strong>. Enter your email for order tracking &amp; delivery updates.</span>
+                <a href="/login?redirect=/checkout" style={{ fontWeight: 700, color: '#0f172a', textDecoration: 'underline' }}>Sign in to load saved addresses</a>
+              </div>
+            )}
 
             <div className="form-row-2">
               <div className="form-group">
@@ -617,7 +925,7 @@ export default function CheckoutForm() {
                   required
                   value={formData.email}
                   onChange={handleChange}
-                  placeholder="collector@themarshans.shop"
+                  placeholder="rahul@gmail.com"
                   className="form-input"
                 />
               </div>
@@ -630,7 +938,7 @@ export default function CheckoutForm() {
                   required
                   value={formData.phone}
                   onChange={handleChange}
-                  placeholder="+91 9876543210"
+                  placeholder="12345678"
                   className="form-input"
                 />
               </div>
@@ -704,7 +1012,7 @@ export default function CheckoutForm() {
                 required
                 value={formData.fullName}
                 onChange={handleChange}
-                placeholder="e.g. Vinay Yadav"
+                placeholder="Rahul"
                 className="form-input"
               />
             </div>
@@ -718,7 +1026,7 @@ export default function CheckoutForm() {
                 required
                 value={formData.addressLine1}
                 onChange={handleChange}
-                placeholder="Flat / Floor, Building, Street, Locality"
+                placeholder="Flat 101, Example Street"
                 className="form-input"
               />
             </div>
@@ -765,23 +1073,108 @@ export default function CheckoutForm() {
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="postalCode">PIN Code</label>
-                <input
-                  id="postalCode"
-                  name="postalCode"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="postal-code"
-                  pattern="\d{6}"
-                  maxLength={6}
-                  title="Enter a 6-digit PIN code"
-                  required
-                  value={formData.postalCode}
-                  onChange={handleChange}
-                  placeholder="PIN"
-                  className="form-input"
-                />
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <input
+                    id="postalCode"
+                    name="postalCode"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="postal-code"
+                    pattern="\d{6}"
+                    maxLength={6}
+                    title="Enter a 6-digit PIN code"
+                    required
+                    value={formData.postalCode}
+                    onChange={handleChange}
+                    placeholder="500001"
+                    className="form-input"
+                    style={{ flex: '1 1 96px', minWidth: '96px' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleCheckDeliveryQuote()}
+                    disabled={quoteLoading || !isValidPincode(formData.postalCode)}
+                    className="btn btn-outline btn-sm"
+                    style={{ whiteSpace: 'nowrap', minHeight: '42px', padding: '0 12px', fontSize: '11.5px', flexShrink: 0 }}
+                  >
+                    {quoteLoading ? 'Checking...' : 'Check Delivery'}
+                  </button>
+                </div>
               </div>
             </div>
+
+            {quoteLoading && (
+              <div
+                style={{
+                  marginTop: '12px',
+                  padding: '10px 14px',
+                  borderRadius: '8px',
+                  fontSize: '13px',
+                  background: '#f8fafc',
+                  border: '1px solid #cbd5e1',
+                  color: '#334155'
+                }}
+              >
+                Checking Shiprocket delivery serviceability &amp; Cash on Delivery eligibility for PIN <strong>{cleanCurrentPin}</strong>...
+              </div>
+            )}
+
+            {!quoteLoading && !liveQuote && (
+              <div style={{ marginTop: '8px', fontSize: '12.5px', color: '#64748b' }}>
+                Enter your 6-digit PIN code above to verify Shiprocket delivery rates and Cash on Delivery eligibility.
+              </div>
+            )}
+
+            {!quoteLoading && liveQuote && (
+              <div
+                style={{
+                  marginTop: '12px',
+                  padding: '10px 14px',
+                  borderRadius: '8px',
+                  fontSize: '13px',
+                  background: liveQuote.serviceable ? '#f0fdf4' : '#fef2f2',
+                  border: `1px solid ${liveQuote.serviceable ? '#bbf7d0' : '#fecaca'}`,
+                  color: liveQuote.serviceable ? '#166534' : '#991b1b'
+                }}
+              >
+                {liveQuote.serviceable ? (
+                  <>
+                    <strong>Delivery Available to {liveQuote.pincode}</strong>
+                    {liveQuote.courier_name ? ` via ${liveQuote.courier_name}` : ''}
+                    {liveQuote.etd ? ` (Est. ${liveQuote.etd})` : ''}
+                    {' — '}Shipping: ₹{liveQuote.shipping_fee_rupees.toLocaleString('en-IN')}
+                    {liveQuote.cod_available
+                      ? ` • COD Available${liveQuote.cod_fee_rupees > 0 ? ` (+₹${liveQuote.cod_fee_rupees})` : ''}`
+                      : ' • Online Prepaid Only'}
+                  </>
+                ) : (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+                    <span>{liveQuote.error || SERVICEABILITY_MESSAGES.not_serviceable}</span>
+                    {(!liveQuote.success || liveQuote.error_type === 'unavailable') && isValidPincode(cleanCurrentPin) && (
+                      <button
+                        type="button"
+                        onClick={() => handleCheckDeliveryQuote()}
+                        className="btn btn-outline btn-sm"
+                        style={{ padding: '4px 10px', fontSize: '11.5px', minHeight: '28px' }}
+                      >
+                        Retry Check
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {!isGuestUser && authUser && (!selectedAddressId || selectedAddressId === 'custom') && (
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '12px', fontSize: '13px', color: '#475569', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={saveAddressToAccount}
+                  onChange={(e) => setSaveAddressToAccount(Boolean(e.target.checked))}
+                />
+                <span>Save this delivery address to my account (reusable without duplicates)</span>
+              </label>
+            )}
           </div>
 
           {/* Step 3: Payment Method */}
@@ -791,14 +1184,169 @@ export default function CheckoutForm() {
               <h3>Payment Protocol</h3>
             </div>
 
-            <div className="payment-options-grid single-payment-option">
-              <div className="payment-option selected active-razorpay-option">
-                <div className="payment-opt-info">
-                  <strong>Pay Securely with Razorpay</strong>
-                  <p><strong>Instant UPI</strong> (Google Pay, PhonePe, Paytm, BHIM), Credit / Debit Cards, NetBanking</p>
+            <div className="payment-options-grid" style={{ display: 'grid', gap: '12px' }}>
+              <label
+                className={`payment-option ${paymentMethod !== 'COD' ? 'selected active-razorpay-option' : ''}`}
+                style={{ cursor: 'pointer' }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <input
+                    type="radio"
+                    name="paymentMethodRadio"
+                    value="razorpay"
+                    checked={paymentMethod !== 'COD'}
+                    onChange={() => handlePaymentMethodChange('razorpay')}
+                  />
+                  <div className="payment-opt-info">
+                    <strong>Pay Online with Razorpay</strong>
+                    <p>
+                      Instant UPI (Google Pay, PhonePe, Paytm, BHIM), Credit / Debit Cards, Wallets &amp; NetBanking inside Razorpay Checkout
+                      {isServiceable && shippingFee !== null ? ` • Shipping: ₹${shippingFee.toLocaleString('en-IN')}` : ''}
+                    </p>
+                  </div>
                 </div>
-                <span className="pay-badge">Instant &amp; Secure</span>
-              </div>
+                <span className="pay-badge">Prepaid</span>
+              </label>
+
+              {isCodAvailable && (
+                <label
+                  className={`payment-option ${paymentMethod === 'COD' ? 'selected active-razorpay-option' : ''}`}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <input
+                      type="radio"
+                      name="paymentMethodRadio"
+                      value="COD"
+                      checked={paymentMethod === 'COD'}
+                      onChange={() => handlePaymentMethodChange('COD')}
+                    />
+                    <div className="payment-opt-info">
+                      <strong>Cash on Delivery (COD)</strong>
+                      <p>
+                        Pay courier in cash or UPI at delivery — Shipping: ₹{Number(liveQuote.shipping_fee_rupees || 0).toLocaleString('en-IN')}
+                        {Number(liveQuote.cod_fee_rupees || 0) > 0
+                          ? ` + COD Fee: ₹${Number(liveQuote.cod_fee_rupees).toLocaleString('en-IN')}`
+                          : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="pay-badge">COD</span>
+                </label>
+              )}
+
+              {isServiceable && !isCodAvailable && (
+                <div
+                  className="cod-unavailable-notice"
+                  style={{
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    fontSize: '12.5px',
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    color: '#475569'
+                  }}
+                >
+                  {liveQuote.cod_unavailable_reason === 'custom_forge_prepaid_only'
+                    ? 'Online Prepaid Only — Cash on Delivery is unavailable for made-to-order Custom Forge products.'
+                    : liveQuote.cod_unavailable_reason === 'cod_limit_exceeded'
+                      ? `Online Prepaid Only — Cash on Delivery is available only for orders up to ₹${Number(liveQuote.cod_max_amount_rupees || 10000).toLocaleString('en-IN')}.`
+                      : liveQuote.cod_unavailable_reason === 'cod_disabled'
+                        ? 'Online Prepaid Only — Cash on Delivery is currently disabled.'
+                        : <>Online Prepaid Only — Cash on Delivery is unavailable for PIN code <strong>{liveQuote.pincode}</strong>.</>}
+                </div>
+              )}
+
+              {quoteLoading && (
+                <div
+                  className="cod-checking-notice"
+                  style={{
+                    padding: '12px 14px',
+                    borderRadius: '8px',
+                    fontSize: '13px',
+                    background: '#f8fafc',
+                    border: '1px solid #cbd5e1',
+                    color: '#334155'
+                  }}
+                >
+                  Checking Shiprocket courier &amp; Cash on Delivery eligibility for PIN <strong>{cleanCurrentPin}</strong>...
+                </div>
+              )}
+
+              {liveQuote && !isServiceable && !quoteLoading && (
+                <div
+                  className="cod-unavailable-notice"
+                  style={{
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    fontSize: '12.5px',
+                    background: '#fffbeb',
+                    border: '1px solid #fde68a',
+                    color: '#92400e',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    flexWrap: 'wrap'
+                  }}
+                >
+                  <span>
+                    {liveQuote.error_type === 'unavailable' || !liveQuote.success
+                      ? 'Cash on Delivery & shipping confirmation are paused while delivery serviceability is unavailable. Please retry checking your PIN code.'
+                      : <>Delivery is unavailable for PIN code <strong>{liveQuote.pincode}</strong>, so Cash on Delivery cannot be selected.</>}
+                  </span>
+                  {(!liveQuote.success || liveQuote.error_type === 'unavailable') && isValidPincode(cleanCurrentPin) && (
+                    <button
+                      type="button"
+                      onClick={() => handleCheckDeliveryQuote()}
+                      className="btn btn-outline btn-sm"
+                      style={{ padding: '4px 10px', fontSize: '11.5px', minHeight: '28px' }}
+                    >
+                      Retry Check
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {!liveQuote && !quoteLoading && (
+                <div
+                  className="payment-option payment-option-locked"
+                  style={{
+                    cursor: 'default',
+                    background: '#f8fafc',
+                    borderStyle: 'dashed',
+                    borderColor: '#cbd5e1',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '12px'
+                  }}
+                >
+                  <div className="payment-opt-info">
+                    <strong>Cash on Delivery (COD) — Verify PIN</strong>
+                    <p>
+                      Shipping: ₹{policyShippingRupees.toLocaleString('en-IN')} + ₹40 COD Fee • Enter a 6-digit PIN above to confirm Shiprocket COD eligibility (orders up to ₹10,000).
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    style={{ whiteSpace: 'nowrap', minHeight: '34px', padding: '0 12px', fontSize: '12px' }}
+                    onClick={() => {
+                      if (isValidPincode(cleanCurrentPin)) {
+                        handleCheckDeliveryQuote();
+                      } else if (typeof document !== 'undefined') {
+                        const pinEl = document.getElementById('postalCode');
+                        if (pinEl) {
+                          pinEl.focus();
+                          pinEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                      }
+                    }}
+                  >
+                    {isValidPincode(cleanCurrentPin) ? 'Check COD Eligibility' : 'Enter 6-Digit PIN'}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -807,7 +1355,11 @@ export default function CheckoutForm() {
             disabled={loading}
             className="btn btn-primary place-order-submit-btn"
           >
-            {loading ? 'Connecting Gateway...' : `Pay Securely with Razorpay (₹${finalPayableTotal.toLocaleString('en-IN')})`}
+            {loading
+              ? 'Connecting Gateway...'
+              : paymentMethod === 'COD'
+                ? `Place COD Order (₹${finalPayableTotal.toLocaleString('en-IN')})`
+                : `Pay Securely with Razorpay (₹${finalPayableTotal.toLocaleString('en-IN')})`}
           </button>
         </form>
       </div>
@@ -938,9 +1490,24 @@ export default function CheckoutForm() {
           )}
 
           <div className="summary-line">
-            <span>Standard Air Delivery</span>
-            <span>{shippingFee === 0 ? <strong className="free-shipping-text">FREE</strong> : `₹${shippingFee}`}</span>
+            <span>Shipping{isServiceable ? (paymentMethod === 'COD' ? ' (COD)' : ' (Prepaid)') : ''}</span>
+            <span>
+              {quoteLoading
+                ? 'Checking...'
+                : isServiceable
+                  ? (shippingFee === 0 ? <strong className="free-shipping-text">FREE</strong> : `₹${shippingFee.toLocaleString('en-IN')}`)
+                  : (liveQuote && !liveQuote.serviceable
+                      ? (liveQuote.available && liveQuote.success ? 'Not Serviceable' : 'Unavailable')
+                      : `₹${policyShippingRupees.toLocaleString('en-IN')} (Pending PIN)`)}
+            </span>
           </div>
+
+          {paymentMethod === 'COD' && codFee > 0 && (
+            <div className="summary-line">
+              <span>COD Fee</span>
+              <span>₹{codFee.toLocaleString('en-IN')}</span>
+            </div>
+          )}
 
           <div className="summary-divider" />
 
@@ -962,12 +1529,32 @@ export default function CheckoutForm() {
         </div>
       </div>
 
+      {/* Mobile Floating Thumb-Zone Razorpay CTA */}
+      <div className="checkout-mobile-sticky-bar" aria-label="Quick pay action">
+        <div className="sticky-total-meta">
+          <span className="sticky-total-label">Final Payable</span>
+          <span className="sticky-total-val">₹{finalPayableTotal.toLocaleString('en-IN')}</span>
+        </div>
+        <button
+          type="submit"
+          form="checkout-order-form"
+          disabled={loading}
+          className="btn btn-primary"
+        >
+          {loading ? 'Connecting...' : (paymentMethod === 'COD' ? 'Place COD Order →' : 'Pay Now →')}
+        </button>
+      </div>
+
       <style dangerouslySetInnerHTML={{ __html: `
         .checkout-layout {
           display: grid;
           grid-template-columns: 1.5fr 1fr;
           gap: 48px;
           align-items: start;
+        }
+
+        .checkout-mobile-sticky-bar {
+          display: none;
         }
 
         .checkout-empty-wrap {
@@ -1040,8 +1627,13 @@ export default function CheckoutForm() {
 
         .form-row-3 {
           display: grid;
-          grid-template-columns: 1.2fr 1.2fr 1fr;
+          grid-template-columns: 1fr 1fr 1.45fr;
           gap: 16px;
+        }
+        @media (max-width: 640px) {
+          .form-row-3 {
+            grid-template-columns: 1fr;
+          }
         }
 
         .payment-options-grid {

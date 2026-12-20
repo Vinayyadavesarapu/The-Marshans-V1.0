@@ -41,8 +41,12 @@ export default function HomeProductSection({ initialProducts = [] }: HomeProduct
     <section className="home-products-section" id="product-cards" aria-label="Product Cards Collection">
       <div className="container">
         <div className={`home-products-grid ${isSingle ? 'is-single-product' : ''}`}>
-          {products.map((product) => (
-            <ProductCard key={product.id || product.slug} product={product} />
+          {products.map((product, idx) => (
+            <ProductCard
+              key={product.id || product.slug}
+              product={product}
+              imageLoading={idx < 4 ? 'eager' : 'lazy'}
+            />
           ))}
         </div>
       </div>
@@ -52,7 +56,7 @@ export default function HomeProductSection({ initialProducts = [] }: HomeProduct
           width: 100%;
           padding: 2.5rem 0 5rem;
           box-sizing: border-box;
-          background-color: #faf9f7;
+          background-color: transparent;
         }
 
         .home-products-section .container {
@@ -91,7 +95,7 @@ export default function HomeProductSection({ initialProducts = [] }: HomeProduct
 
         @media (max-width: 768px) {
           .home-products-section {
-            padding: 1.5rem 0 3.5rem;
+            padding: 1.5rem 0 3.25rem;
           }
 
           .home-products-section .container {
@@ -99,17 +103,25 @@ export default function HomeProductSection({ initialProducts = [] }: HomeProduct
           }
 
           .home-products-grid:not(.is-single-product) {
-            grid-template-columns: repeat(2, 1fr);
-            gap: 16px;
-            max-width: 100%;
+            display: flex !important;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            scroll-snap-type: x mandatory;
+            -webkit-overflow-scrolling: touch;
+            gap: 14px;
+            padding: 6px 4px 18px;
+            margin: 0 -4px;
+            scrollbar-width: none;
           }
-        }
 
-        @media (max-width: 480px) {
-          .home-products-grid:not(.is-single-product) {
-            grid-template-columns: 1fr;
-            max-width: 340px;
-            margin: 0 auto;
+          .home-products-grid:not(.is-single-product)::-webkit-scrollbar {
+            display: none;
+          }
+
+          .home-products-grid:not(.is-single-product) > * {
+            flex: 0 0 74%;
+            max-width: 280px;
+            scroll-snap-align: start;
           }
         }
       `}</style>

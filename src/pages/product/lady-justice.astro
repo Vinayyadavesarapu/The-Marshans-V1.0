@@ -133,6 +133,7 @@ const ladyJusticeJsonLd = {
             productName="LADY JUSTICE"
             categoryName="Statues"
             badge="Signature Edition"
+            enableSwipe={true}
           />
         </div>
 
@@ -166,11 +167,11 @@ const ladyJusticeJsonLd = {
 
 <style is:global>
   :root {
-    --page-bg: #faf9f7;
+    --page-bg: #F4F0E8;
   }
 
   .product-page-root {
-    background-color: #faf9f7;
+    background: transparent;
     padding-bottom: 96px;
     width: 100%;
     box-sizing: border-box;
@@ -198,28 +199,28 @@ const ladyJusticeJsonLd = {
     font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
     font-size: 12px;
     font-weight: 500;
-    color: #71717a;
+    color: var(--mh-ink-muted, #52525b);
     flex-wrap: wrap;
     letter-spacing: 0.02em;
   }
 
   .breadcrumbs-nav a {
-    color: #71717a;
+    color: var(--mh-ink-muted, #52525b);
     text-decoration: none;
     transition: color 0.15s ease;
   }
 
   .breadcrumbs-nav a:hover {
-    color: #14251a;
+    color: var(--cc-indigo, #5946D2);
   }
 
   .breadcrumb-sep {
-    color: #d4d4d8;
+    color: #a1a1aa;
     font-size: 10px;
   }
 
   .breadcrumb-current {
-    color: #14251a;
+    color: var(--cc-ink, #171820);
     font-weight: 700;
   }
 
@@ -227,7 +228,7 @@ const ladyJusticeJsonLd = {
   .lady-detail-grid {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 2.5rem;
+    gap: 2.25rem;
     margin-top: 0.5rem;
     align-items: start;
   }
@@ -241,8 +242,12 @@ const ladyJusticeJsonLd = {
 
   @media (min-width: 1024px) {
     .lady-detail-grid {
-      grid-template-columns: minmax(440px, 1.15fr) 1fr;
-      gap: 3.5rem;
+      grid-template-columns: minmax(440px, 1.08fr) 1fr;
+      gap: 3.25rem;
+    }
+    .lady-stage-col {
+      position: sticky;
+      top: 96px;
     }
   }
 
@@ -336,11 +341,11 @@ const ladyJusticeJsonLd = {
     font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
     font-size: 11px;
     font-weight: 700;
-    color: #52525b;
-    background: #faf9f7;
+    color: #171820;
+    background: rgba(244, 240, 232, 0.92);
     padding: 6px 14px;
     border-radius: 9999px;
-    border: 1px solid #e4e4e7;
+    border: 1px solid #D8D1C6;
     z-index: 3;
   }
 
@@ -348,7 +353,7 @@ const ladyJusticeJsonLd = {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background-color: #2f6b45;
+    background-color: #5946D2;
   }
 
   /* Right Column: Info & Narrative */
@@ -356,6 +361,15 @@ const ladyJusticeJsonLd = {
     display: flex;
     flex-direction: column;
     font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
+    background:
+      radial-gradient(58% 42% at 92% 6%, rgba(89, 70, 210, 0.06), transparent 70%),
+      radial-gradient(48% 36% at 8% 92%, rgba(185, 168, 245, 0.12), transparent 70%),
+      #FFFFFF;
+    border: 1px solid #D8D1C6;
+    border-radius: 26px;
+    padding: clamp(22px, 3vw, 34px);
+    box-shadow: var(--glass-shadow-card);
+    box-sizing: border-box;
   }
 
   .lady-collection-tag-row {
@@ -363,17 +377,31 @@ const ladyJusticeJsonLd = {
   }
 
   .lady-collection-link {
-    font-size: 11px;
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 12px;
+    border-radius: 9999px;
+    background: #F4F0E8;
+    border: 1px solid #D8D1C6;
+    font-size: 10.5px;
     font-weight: 800;
-    letter-spacing: 0.15em;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: #2f6b45;
+    color: #5946D2;
     text-decoration: none;
     transition: color 0.15s ease;
   }
 
+  @media (max-width: 768px) {
+    .lady-info-col {
+      padding: 18px 16px;
+      border-radius: 22px;
+      background: #FFFFFF;
+    }
+  }
+
   .lady-collection-link:hover {
-    color: #14251a;
+    color: #171820;
     text-decoration: underline;
   }
 
@@ -383,14 +411,14 @@ const ladyJusticeJsonLd = {
     font-weight: 850;
     letter-spacing: -0.025em;
     line-height: 1.1;
-    color: #14251a;
+    color: #171820;
   }
 
   .lady-product-tagline {
     margin: 0 0 1rem;
     font-size: clamp(16px, 1.6vw, 19px);
     font-weight: 600;
-    color: #2a3d30;
+    color: #171820;
     line-height: 1.45;
   }
 
@@ -399,6 +427,6 @@ const ladyJusticeJsonLd = {
     font-size: 15px;
     font-weight: 400;
     line-height: 1.65;
-    color: #52525b;
+    color: #545666;
   }
 </style>

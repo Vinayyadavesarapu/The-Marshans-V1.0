@@ -22,16 +22,29 @@
  *     - Retail checkout fully operational.
  */
 
-export type LaunchMode = 'CUSTOM_FORGE_ONLY' | 'RETAIL';
+export type LaunchMode = 'COMING_SOON' | 'CUSTOM_FORGE_ONLY' | 'RETAIL';
 
 /**
  * ACTIVE LAUNCH MODE SWITCH
- * Change this single value to switch between launch mode and full retail mode.
+ * Set to 'COMING_SOON' to temporarily present the Coming Soon screen site-wide while keeping all storefront code intact.
+ * Switch back to 'RETAIL' to restore the full website immediately with zero manual page restoration.
  */
-export const LAUNCH_MODE: LaunchMode = 'CUSTOM_FORGE_ONLY';
+export const LAUNCH_MODE: LaunchMode = 'COMING_SOON';
+
+/**
+ * HOMEPAGE VIDEO SWITCH
+ * Set to `false` to disable downloading/preloading/playing the homepage video while
+ * preserving the complete video implementation and optimized static visuals.
+ * Flip back to `true` at any time to re-enable the cinematic video hero.
+ */
+export const HERO_VIDEO_ENABLED: boolean = false;
+
+export function isComingSoonMode(mode: LaunchMode = LAUNCH_MODE): boolean {
+  return mode === 'COMING_SOON';
+}
 
 export function isCustomForgeOnly(mode: LaunchMode = LAUNCH_MODE): boolean {
-  return mode === 'CUSTOM_FORGE_ONLY';
+  return mode === 'CUSTOM_FORGE_ONLY' || mode === 'COMING_SOON';
 }
 
 export interface NavItem {
@@ -40,13 +53,18 @@ export interface NavItem {
 }
 
 export const RETAIL_NAV_ITEMS: NavItem[] = [
-  { label: 'Home', href: '/' },
+  { label: 'Shop', href: '/shop' },
   { label: 'LUMO', href: '/categories/lumo' },
-  { label: 'Fandom Tribe', href: '/categories/fandom-tribe' },
-  { label: 'Mini Tales', href: '/categories/minitales' },
-  { label: 'Utility Co.', href: '/categories/utility-co' },
   { label: 'Darshanam', href: '/categories/darshanam' },
-  { label: 'Custom Forge', href: '/custom-3d' },
+];
+
+/**
+ * Desktop navigation order: Shop, LUMO, Darshanam, and existing Custom 3D Studio destination.
+ * Preserves RETAIL_NAV_ITEMS for mobile and shared navigation checks.
+ */
+export const DESKTOP_RETAIL_NAV_ITEMS: NavItem[] = [
+  ...RETAIL_NAV_ITEMS,
+  { label: 'Custom', href: '/custom-3d' },
 ];
 
 export const CUSTOM_FORGE_NAV_ITEMS: NavItem[] = [
@@ -57,6 +75,10 @@ export const CUSTOM_FORGE_NAV_ITEMS: NavItem[] = [
 
 export function getNavItems(mode: LaunchMode = LAUNCH_MODE): NavItem[] {
   return isCustomForgeOnly(mode) ? CUSTOM_FORGE_NAV_ITEMS : RETAIL_NAV_ITEMS;
+}
+
+export function getDesktopNavItems(mode: LaunchMode = LAUNCH_MODE): NavItem[] {
+  return isCustomForgeOnly(mode) ? CUSTOM_FORGE_NAV_ITEMS : DESKTOP_RETAIL_NAV_ITEMS;
 }
 
 export function getLogoHref(mode: LaunchMode = LAUNCH_MODE): string {
@@ -82,6 +104,7 @@ export const ALLOWED_LAUNCH_ROUTES = [
   '/order-confirmation',
   '/terms-and-conditions',
   '/refund-policy',
+  '/privacy-policy',
   '/404',
 ];
 
@@ -107,7 +130,7 @@ export const CUSTOM_FORGE_SEARCH_PRODUCTS = [
     sku: 'CF-LJ-01',
     category_name: 'Statues',
     category_slug: 'statues',
-    price: 1600, // Starting price for 6" edition
+    price: 1999, // Starting price for 6" edition
     primary_image_url: '/assets/products/custom-forge/name plate front.png',
     description: 'A symbol of truth, fairness and justice. Thoughtfully crafted with sculptural balance, bespoke 3D printed nameplate customization, and architectural presence.',
     keywords: ['lady justice', 'justice', 'statue', 'sculpture', 'law', 'scales of justice', 'nameplate', 'advocate', 'judge', 'legal']

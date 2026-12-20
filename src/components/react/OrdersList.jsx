@@ -1,25 +1,32 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { onAuthStateChange } from '../../lib/firebase/client';
-import { getOrders, getOrderTracking } from '../../lib/api/orders';
-import { formatPaymentStatus } from '../../lib/api/orderMapper';
+import { getOrders, getOrderTracking, trackGuestOrder } from '../../lib/api/orders';
+import { formatFulfillmentStatus, formatPaymentStatus } from '../../lib/api/orderMapper';
 import { loadRazorpayCheckoutScript, createPaymentOrder, verifyPaymentSignature } from '../../lib/api/payments';
 import { syncCustomerSession } from '../../lib/api/customer';
 import AccountNav from './AccountNav';
 
+function isCodPaymentOrder(entry) {
+  const pm = String(entry?.payment_method || '').trim().toUpperCase();
+  return pm === 'COD' || pm === 'CASH ON DELIVERY' || pm === 'CASH_ON_DELIVERY';
+}
+
 function getOrderFilterCategory(entry) {
   const status = String(entry?.status || '').toLowerCase();
   const paymentStatus = String(entry?.payment_status || '').toLowerCase();
+  const srStatus = String(entry?.shiprocket_status || '').toLowerCase();
+  const isCod = isCodPaymentOrder(entry);
 
-  if (paymentStatus === 'pending' || paymentStatus === 'pending_payment' || status.includes('pending payment') || status.includes('awaiting payment')) {
+  if (!isCod && paymentStatus !== 'refunded' && (paymentStatus === 'pending' || paymentStatus === 'pending_payment' || status.includes('pending payment') || status.includes('awaiting payment'))) {
     return 'pending';
   }
-  if (paymentStatus === 'failed' || status.includes('cancel') || paymentStatus.includes('cancel')) {
+  if (paymentStatus === 'failed' || paymentStatus === 'refunded' || status.includes('cancel') || status.includes('refund') || status.includes('rto_delivered') || status.includes('rto delivered') || paymentStatus.includes('cancel')) {
     return 'cancelled';
   }
-  if (status.includes('deliver') || status.includes('complete')) {
+  if (status.includes('deliver') && !status.includes('failed')) {
     return 'delivered';
   }
-  if (status.includes('ship') || status.includes('transit') || status.includes('dispatch') || status.includes('out_for_delivery')) {
+  if (status.includes('ship') || status.includes('transit') || status.includes('dispatch') || status.includes('out_for_delivery') || status.includes('out for delivery') || status.includes('delivery failed') || status.includes('rto') || srStatus.includes('transit') || srStatus.includes('out_for_delivery')) {
     return 'shipped';
   }
   return 'processing';
@@ -64,6 +71,14 @@ export default function OrdersList() {
   const [retryingOrderId, setRetryingOrderId] = useState(null);
   const [actionMessage, setActionMessage] = useState({ type: '', text: '' });
   const [copiedAwb, setCopiedAwb] = useState(false);
+
+  // Guest Order Tracking state (accessible on /account/orders without login)
+  const [guestOrderNumber, setGuestOrderNumber] = useState('');
+  const [guestContact, setGuestContact] = useState('');
+  const [guestToken, setGuestToken] = useState('');
+  const [guestLoading, setGuestLoading] = useState(false);
+  const [guestError, setGuestError] = useState('');
+  const [guestOrderResult, setGuestOrderResult] = useState(null);
 
   const loadOrders = async () => {
     setLoading(true);
@@ -269,42 +284,235 @@ export default function OrdersList() {
     }
   };
 
+  // Pre-fill guest order lookup from URL params (?track= / ?orderNumber= / ?guestToken=)
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const qOrder = params.get('track') || params.get('orderNumber') || params.get('order_number') || '';
+      const qToken = params.get('guestToken') || params.get('token') || '';
+      if (qOrder) setGuestOrderNumber(qOrder.trim().toUpperCase());
+      if (qToken) setGuestToken(qToken.trim());
+      if (qOrder && qToken && !user && !authLoading) {
+        setGuestLoading(true);
+        trackGuestOrder({ orderNumber: qOrder, guestOrderToken: qToken })
+          .then((res) => {
+            if (res.success && res.order) {
+              setGuestOrderResult(res.order);
+              setGuestError('');
+            } else if (res.error) {
+              setGuestError(res.error);
+            }
+          })
+          .finally(() => setGuestLoading(false));
+      }
+    } catch {}
+  }, [user, authLoading]);
+
+  const handleGuestTrackSubmit = async (e) => {
+    if (e) e.preventDefault();
+    setGuestError('');
+    if (!guestOrderNumber.trim()) {
+      setGuestError('Please enter your Order Number (e.g. MRSH-2026-XXXX).');
+      return;
+    }
+    if (!guestToken && !guestContact.trim()) {
+      setGuestError('Enter the checkout email or 10-digit mobile number to verify ownership.');
+      return;
+    }
+    setGuestLoading(true);
+    try {
+      const res = await trackGuestOrder({
+        orderNumber: guestOrderNumber,
+        contact: guestContact,
+        guestOrderToken: guestToken || undefined
+      });
+      if (res.success && res.order) {
+        setGuestOrderResult(res.order);
+      } else {
+        setGuestOrderResult(null);
+        setGuestError(res.error || 'Could not find a matching order with those details.');
+      }
+    } finally {
+      setGuestLoading(false);
+    }
+  };
+
+  let viewContent = null;
+
   if (authLoading) {
-    return (
+    viewContent = (
       <div className="orders-loading-wrap">
         <div className="spinner"></div>
         <p>Connecting to Marshan dispatch network...</p>
       </div>
     );
-  }
-
-  if (!user) {
-    return (
+  } else if (!user) {
+    const guestAwbUrl = guestOrderResult?.track_url || getCarrierTrackingUrl(guestOrderResult?.courier, guestOrderResult?.tracking_no);
+    viewContent = (
       <div className="orders-wrapper">
-        <div className="orders-guest-state">
-          <div className="orders-box-icon">🔒</div>
-          <h2>Collector Sign-In Required</h2>
-          <p>Please sign in with Google to inspect your order dispatches, live manufacturing queue, and waybill tracking numbers.</p>
-          <div className="guest-action-row">
-            <a href="/login?redirect=/account/orders" className="btn btn-primary">Sign In with Google</a>
-            <a href="/#home-carousel-section" className="btn btn-outline">Explore Artifacts</a>
-          </div>
+        <div className="orders-guest-state guest-tracking-card">
+          <div className="orders-box-icon">📦</div>
+          <h2>Track Your Order or Sign In</h2>
+          <p>Placed a guest checkout order? Verify your Order Number and checkout email or phone below to view live fabrication &amp; Shiprocket courier milestones.</p>
+
+          <form onSubmit={handleGuestTrackSubmit} className="guest-track-form">
+            <div className="guest-track-inputs">
+              <input
+                type="text"
+                value={guestOrderNumber}
+                onChange={(e) => setGuestOrderNumber(e.target.value)}
+                placeholder="Order Number (e.g. MRSH-2026-...)"
+                aria-label="Order Number"
+                className="guest-track-input"
+                required
+              />
+              <input
+                type="text"
+                value={guestContact}
+                onChange={(e) => setGuestContact(e.target.value)}
+                placeholder="Checkout Email or 10-digit Mobile"
+                aria-label="Checkout Email or Mobile Number"
+                className="guest-track-input"
+                required={!guestToken}
+              />
+            </div>
+            <div className="guest-action-row" style={{ marginTop: '12px' }}>
+              <button type="submit" disabled={guestLoading} className="btn btn-primary">
+                {guestLoading ? 'Verifying...' : 'Track Order'}
+              </button>
+              <a href="/login?redirect=/account/orders" className="btn btn-outline">Sign In with Google</a>
+            </div>
+          </form>
+
+          {guestError && (
+            <div className="orders-alert alert-error" role="alert" style={{ marginTop: '16px', textAlign: 'left' }}>
+              <span>⚠️</span>
+              <span>{guestError}</span>
+            </div>
+          )}
+
+          {guestOrderResult && (
+            <div className="guest-track-result" style={{ marginTop: '24px', textAlign: 'left' }}>
+              <div className="order-card-header" style={{ marginBottom: '12px' }}>
+                <div className="order-id-group">
+                  <span className="order-label">ORDER</span>
+                  <strong className="order-num">#{guestOrderResult.order_number}</strong>
+                </div>
+                <div className="order-header-right">
+                  <span className={`payment-tag ${guestOrderResult.payment_status === 'refunded' ? 'payment-refunded' : isCodPaymentOrder(guestOrderResult) && guestOrderResult.payment_status !== 'paid' ? 'payment-cod' : formatPaymentStatus(guestOrderResult.payment_status).badgeClass}`}>
+                    {guestOrderResult.payment_status === 'refunded' ? 'Refunded' : isCodPaymentOrder(guestOrderResult) && guestOrderResult.payment_status !== 'paid' ? 'Cash on Delivery' : formatPaymentStatus(guestOrderResult.payment_status).label}
+                  </span>
+                  <span className="status-tag">
+                    {formatFulfillmentStatus(guestOrderResult.shiprocket_status || guestOrderResult.current_status || guestOrderResult.fulfillment_status, guestOrderResult.payment_status, guestOrderResult.payment_method)}
+                  </span>
+                  <span className="order-total">₹{Number(guestOrderResult.total_price_rupees || 0).toLocaleString('en-IN')}</span>
+                </div>
+              </div>
+
+              <div className="cost-breakdown-table" style={{ marginBottom: '14px' }}>
+                <div className="cost-row">
+                  <span>Merchandise Subtotal</span>
+                  <span>₹{Number(guestOrderResult.subtotal_rupees || 0).toLocaleString('en-IN')}</span>
+                </div>
+                {guestOrderResult.discount_rupees > 0 && (
+                  <div className="cost-row discount-row">
+                    <span>Coupon Discount {guestOrderResult.coupon_code ? `(${guestOrderResult.coupon_code})` : ''}</span>
+                    <span>−₹{Number(guestOrderResult.discount_rupees).toLocaleString('en-IN')}</span>
+                  </div>
+                )}
+                <div className="cost-row">
+                  <span>Shipping</span>
+                  <span>₹{Number(guestOrderResult.shipping_charge_rupees || 0).toLocaleString('en-IN')}</span>
+                </div>
+                {guestOrderResult.cod_fee_rupees > 0 && (
+                  <div className="cost-row">
+                    <span>COD Handling Fee</span>
+                    <span>₹{Number(guestOrderResult.cod_fee_rupees).toLocaleString('en-IN')}</span>
+                  </div>
+                )}
+                <div className="cost-row grand-total-row">
+                  <strong>Total Payable</strong>
+                  <strong className="grand-total">₹{Number(guestOrderResult.total_price_rupees || 0).toLocaleString('en-IN')}</strong>
+                </div>
+              </div>
+
+              {(guestOrderResult.refund_status || guestOrderResult.refund_id) && (
+                <div className="refund-notice-box" style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '10px 12px', marginBottom: '14px', fontSize: '12px', color: '#991b1b' }}>
+                  <strong>Refund {String(guestOrderResult.refund_status || 'initiated').toUpperCase()}</strong>
+                  {guestOrderResult.refund_amount_rupees > 0 && <span> · ₹{Number(guestOrderResult.refund_amount_rupees).toLocaleString('en-IN')}</span>}
+                  {guestOrderResult.refund_id && <span> · Ref: <code>{guestOrderResult.refund_id}</code></span>}
+                </div>
+              )}
+
+              {guestOrderResult.tracking_no && (
+                <div className="awb-track-container" style={{ marginBottom: '14px' }}>
+                  <div className="awb-info-group">
+                    <span className="awb-label">COURIER: {guestOrderResult.courier || 'Shiprocket Courier'}</span>
+                    <div className="awb-code-row">
+                      <span className="awb-code">{guestOrderResult.tracking_no}</span>
+                      <button type="button" onClick={() => handleCopyAwb(guestOrderResult.tracking_no)} className="copy-awb-btn">
+                        {copiedAwb ? '✓ Copied' : 'Copy'}
+                      </button>
+                    </div>
+                  </div>
+                  {guestAwbUrl && (
+                    <a href={guestAwbUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
+                      Track on Carrier Site ↗
+                    </a>
+                  )}
+                </div>
+              )}
+
+              {(Array.isArray(guestOrderResult.timeline) && guestOrderResult.timeline.length > 0) && (
+                <div className="modal-section-card" style={{ marginTop: '12px' }}>
+                  <h4 className="modal-section-title">Order Timeline</h4>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
+                    {guestOrderResult.timeline.map((ev, i) => (
+                      <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', borderBottom: '1px solid rgba(0,0,0,0.06)', paddingBottom: '6px' }}>
+                        <div>
+                          <strong>{String(ev.status || '').replace(/_/g, ' ').toUpperCase()}</strong>
+                          {ev.note && <div style={{ color: '#52525b' }}>{ev.note}</div>}
+                        </div>
+                        <small style={{ color: '#71717a', whiteSpace: 'nowrap' }}>{ev.created_at ? new Date(ev.created_at).toLocaleString('en-IN') : ''}</small>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {(Array.isArray(guestOrderResult.activities) && guestOrderResult.activities.length > 0) && (
+                <div className="modal-section-card" style={{ marginTop: '12px' }}>
+                  <h4 className="modal-section-title">Courier Scan History</h4>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
+                    {guestOrderResult.activities.map((act, i) => (
+                      <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', borderBottom: '1px solid rgba(0,0,0,0.06)', paddingBottom: '6px' }}>
+                        <div>
+                          <strong>{act.activity || act.status || 'Shipment scan'}</strong>
+                          {act.location && <div style={{ color: '#52525b' }}>{act.location}</div>}
+                        </div>
+                        <small style={{ color: '#71717a', whiteSpace: 'nowrap' }}>{act.date || act.timestamp || ''}</small>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     );
-  }
+  } else {
+    const FILTER_TABS = [
+      { id: 'all', label: 'All Orders', count: counts.all },
+      ...(counts.pending > 0 ? [{ id: 'pending', label: 'Pending Payment', count: counts.pending }] : []),
+      { id: 'processing', label: 'Processing', count: counts.processing },
+      { id: 'shipped', label: 'Shipped', count: counts.shipped },
+      { id: 'delivered', label: 'Delivered', count: counts.delivered },
+      { id: 'cancelled', label: 'Cancelled', count: counts.cancelled }
+    ];
 
-  const FILTER_TABS = [
-    { id: 'all', label: 'All Orders', count: counts.all },
-    ...(counts.pending > 0 ? [{ id: 'pending', label: 'Pending Payment', count: counts.pending }] : []),
-    { id: 'processing', label: 'Processing', count: counts.processing },
-    { id: 'shipped', label: 'Shipped', count: counts.shipped },
-    { id: 'delivered', label: 'Delivered', count: counts.delivered },
-    { id: 'cancelled', label: 'Cancelled', count: counts.cancelled }
-  ];
-
-  return (
-    <div className="orders-wrapper">
+    viewContent = (
+      <div className="orders-wrapper">
       <AccountNav activeTab="orders" />
 
       {actionMessage.text && (
@@ -424,8 +632,11 @@ export default function OrdersList() {
 
           <div className="orders-feed">
             {filteredOrders.map((ord) => {
-              const paymentInfo = formatPaymentStatus(ord.payment_status);
-              const isUnpaid = paymentInfo.canRetryPayment || ord.payment_status === 'pending' || ord.payment_status === 'pending_payment' || ord.payment_status === 'failed';
+              const isCod = isCodPaymentOrder(ord);
+              const paymentInfo = isCod && ord.payment_status !== 'paid'
+                ? { label: 'Cash on Delivery', badgeClass: 'payment-cod' }
+                : formatPaymentStatus(ord.payment_status);
+              const isUnpaid = !isCod && (paymentInfo.canRetryPayment || ord.payment_status === 'pending' || ord.payment_status === 'pending_payment' || ord.payment_status === 'failed');
               const hasAwb = Boolean(ord.tracking_no && String(ord.tracking_no).trim() !== '');
 
               return (
@@ -536,7 +747,7 @@ export default function OrdersList() {
                       {ord.coupon_code && <span className="coupon-used-badge">🎟️ {ord.coupon_code}</span>}
                       {hasAwb && !isUnpaid && (
                         <span className="awb-quick-tag">
-                          Waybill: <strong>{ord.tracking_no}</strong> ({ord.courier || 'Air Express'})
+                          Waybill: <strong>{ord.tracking_no}</strong> ({ord.courier || 'Tracked Courier'})
                         </span>
                       )}
                     </div>
@@ -593,7 +804,10 @@ export default function OrdersList() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                     {(() => {
-                      const pStatus = formatPaymentStatus(selectedOrder.payment_status);
+                      const isModalCod = isCodPaymentOrder(selectedOrder);
+                      const pStatus = isModalCod && selectedOrder.payment_status !== 'paid'
+                        ? { label: 'Cash on Delivery', badgeClass: 'payment-cod' }
+                        : formatPaymentStatus(selectedOrder.payment_status);
                       return (
                         <span className={`payment-tag ${pStatus.badgeClass}`}>
                           {pStatus.label}
@@ -609,7 +823,8 @@ export default function OrdersList() {
                     </span>
                   </div>
                   {(() => {
-                    const isModalUnpaid = formatPaymentStatus(selectedOrder.payment_status).canRetryPayment || selectedOrder.payment_status === 'pending' || selectedOrder.payment_status === 'pending_payment' || selectedOrder.payment_status === 'failed';
+                    const isModalCod = isCodPaymentOrder(selectedOrder);
+                    const isModalUnpaid = !isModalCod && (formatPaymentStatus(selectedOrder.payment_status).canRetryPayment || selectedOrder.payment_status === 'pending' || selectedOrder.payment_status === 'pending_payment' || selectedOrder.payment_status === 'failed');
                     return (
                       <span style={{
                         textTransform: 'uppercase',
@@ -633,9 +848,10 @@ export default function OrdersList() {
                 )}
               </div>
 
-              {/* STAGE 1 & 2: FABRICATION & LOGISTICS (ONLY IF PAID) OR PAYMENT AUTHORIZATION NOTICE */}
+              {/* STAGE 1 & 2: FABRICATION & LOGISTICS (ONLY IF PAID OR COD) OR PAYMENT AUTHORIZATION NOTICE */}
               {(() => {
-                const isModalUnpaid = formatPaymentStatus(selectedOrder.payment_status).canRetryPayment || selectedOrder.payment_status === 'pending' || selectedOrder.payment_status === 'pending_payment' || selectedOrder.payment_status === 'failed';
+                const isModalCod = isCodPaymentOrder(selectedOrder);
+                const isModalUnpaid = !isModalCod && (formatPaymentStatus(selectedOrder.payment_status).canRetryPayment || selectedOrder.payment_status === 'pending' || selectedOrder.payment_status === 'pending_payment' || selectedOrder.payment_status === 'failed');
 
                 if (isModalUnpaid) {
                   const isFailed = selectedOrder.payment_status === 'failed';
@@ -682,7 +898,7 @@ export default function OrdersList() {
 
                 const realAwb = trackingInfo?.tracking_no || selectedOrder.tracking_no;
                 const hasRealAwb = Boolean(realAwb && String(realAwb).trim() !== '');
-                const courierName = trackingInfo?.courier || selectedOrder.courier || 'Velocity Air Express';
+                const courierName = trackingInfo?.courier || selectedOrder.courier || 'Shiprocket Courier Partner';
                 const trackingUrl = getCarrierTrackingUrl(courierName, realAwb);
                 const isDelivered = rawStatus.includes('deliver');
                 const isShipped = isDelivered || rawStatus.includes('ship') || rawStatus.includes('transit');
@@ -775,7 +991,7 @@ export default function OrdersList() {
                             <div className="step-marker">{isDelivered ? '✓' : '5'}</div>
                             <div className="step-info">
                               <strong>{isDelivered ? 'Delivered' : 'In Transit'}</strong>
-                              <span>{isDelivered ? 'Delivered' : isShipped ? 'Air Express' : 'Pending'}</span>
+                              <span>{isDelivered ? 'Delivered' : isShipped ? 'In Transit' : 'Pending'}</span>
                             </div>
                           </div>
                         </div>
@@ -830,15 +1046,56 @@ export default function OrdersList() {
                         <div className="courier-pending-state">
                           <span className="pending-badge">⏳ DISPATCH IN PREPARATION</span>
                           <p>
-                            Your artifact is undergoing precision fabrication and quality inspection. A waybill tracking number and direct courier link will appear here as soon as the piece is packaged for air dispatch.
+                            Your artifact is undergoing precision fabrication and quality inspection. A waybill tracking number and direct courier link will appear here as soon as the piece is packaged for dispatch.
                           </p>
                           <div className="courier-est-row">
-                            <span>Standard Courier: <strong>Velocity Air Express</strong></span>
+                            <span>Shipping Partner: <strong>Shiprocket Tracked Courier</strong></span>
                             <span>Expected Delivery: <strong>{estDateString}</strong></span>
                           </div>
                         </div>
                       )}
+
+                      {Array.isArray(trackingInfo?.activities) && trackingInfo.activities.length > 0 && (
+                        <div style={{ marginTop: '12px', borderTop: '1px solid rgba(0,0,0,0.06)', paddingTop: '10px', fontSize: '12px' }}>
+                          <strong style={{ display: 'block', marginBottom: '6px' }}>Courier Scans &amp; Milestones</strong>
+                          {trackingInfo.activities.map((act, i) => (
+                            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', padding: '4px 0', borderBottom: '1px dashed rgba(0,0,0,0.06)' }}>
+                              <div>
+                                <strong>{act.activity || act.status || 'Tracking update'}</strong>
+                                {act.location && <div style={{ color: '#52525b' }}>{act.location}</div>}
+                              </div>
+                              <small style={{ color: '#71717a', whiteSpace: 'nowrap' }}>{act.date || act.timestamp || ''}</small>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {Array.isArray(selectedOrder.status_history) && selectedOrder.status_history.length > 0 && (
+                        <div style={{ marginTop: '12px', borderTop: '1px solid rgba(0,0,0,0.06)', paddingTop: '10px', fontSize: '12px' }}>
+                          <strong style={{ display: 'block', marginBottom: '6px' }}>Status Activity Log</strong>
+                          {selectedOrder.status_history.map((h, i) => (
+                            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', padding: '4px 0', borderBottom: '1px dashed rgba(0,0,0,0.06)' }}>
+                              <div>
+                                <strong>{String(h.status || h.new_status || '').replace(/_/g, ' ').toUpperCase()}</strong>
+                                {h.note && <div style={{ color: '#52525b' }}>{h.note}</div>}
+                              </div>
+                              <small style={{ color: '#71717a', whiteSpace: 'nowrap' }}>{h.created_at || h.timestamp ? new Date(h.created_at || h.timestamp).toLocaleString('en-IN') : ''}</small>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
+
+                    {(selectedOrder.refund_status || selectedOrder.refund_id || selectedOrder.payment_status === 'refunded') && (
+                      <div className="modal-section-card" style={{ background: '#fef2f2', borderColor: '#fecaca' }}>
+                        <h4 className="modal-section-title" style={{ color: '#991b1b' }}>Refund Status</h4>
+                        <div style={{ fontSize: '13px', color: '#7f1d1d', display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+                          <span>Status: <strong>{String(selectedOrder.refund_status || 'processed').toUpperCase()}</strong></span>
+                          {selectedOrder.refund_amount > 0 && <span>Refunded: <strong>₹{Number(selectedOrder.refund_amount).toLocaleString('en-IN')}</strong></span>}
+                          {selectedOrder.refund_id && <span>Reference: <code>{selectedOrder.refund_id}</code></span>}
+                        </div>
+                      </div>
+                    )}
                   </>
                 );
               })()}
@@ -923,9 +1180,15 @@ export default function OrdersList() {
                     </div>
                   )}
                   <div className="cost-row">
-                    <span>Standard Air Delivery (Store 2 Flat)</span>
+                    <span>Shipping</span>
                     <span>₹{Number(selectedOrder.shipping_amount).toLocaleString('en-IN')}</span>
                   </div>
+                  {selectedOrder.cod_fee_amount > 0 && (
+                    <div className="cost-row">
+                      <span>COD Fee</span>
+                      <span>₹{Number(selectedOrder.cod_fee_amount).toLocaleString('en-IN')}</span>
+                    </div>
+                  )}
                   <div className="cost-row grand-total-row">
                     <strong>Total Amount Payable</strong>
                     <strong className="grand-total">₹{Number(selectedOrder.total_amount).toLocaleString('en-IN')}</strong>
@@ -954,7 +1217,13 @@ export default function OrdersList() {
           </div>
         </div>
       )}
+      </div>
+    );
+  }
 
+  return (
+    <>
+      {viewContent}
       <style dangerouslySetInnerHTML={{ __html: `
         .orders-wrapper {
           max-width: 960px;
@@ -1696,6 +1965,64 @@ export default function OrdersList() {
           color: #b91c1c;
         }
 
+        .payment-cod {
+          background: #eef2ff;
+          color: #3730a3;
+        }
+
+        .payment-refunded {
+          background: #fef2f2;
+          color: #991b1b;
+        }
+
+        .guest-track-form {
+          max-width: 600px;
+          margin: 20px auto 0 auto;
+        }
+
+        .guest-track-inputs {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+          gap: 12px;
+        }
+
+        .guest-track-input {
+          width: 100%;
+          box-sizing: border-box;
+          padding: 12px 14px;
+          border-radius: 10px;
+          border: 1px solid rgba(0, 0, 0, 0.16);
+          font-size: 14px;
+          background: #fafafa;
+          color: #09090b;
+        }
+
+        .guest-track-input:focus {
+          outline: 2px solid #4338ca;
+          border-color: transparent;
+          background: #ffffff;
+        }
+
+        .guest-track-result {
+          background: #fafafa;
+          border: 1px solid rgba(0, 0, 0, 0.08);
+          border-radius: 12px;
+          padding: 16px;
+        }
+
+        .orders-alert.alert-error {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          background: #fef2f2;
+          border: 1px solid #fecaca;
+          color: #991b1b;
+          border-radius: 10px;
+          padding: 12px 14px;
+          font-size: 13px;
+          font-weight: 600;
+        }
+
         .status-tag {
           font-size: 10px;
           font-weight: 800;
@@ -1708,10 +2035,20 @@ export default function OrdersList() {
 
         .orders-loading-wrap, .orders-guest-state, .orders-empty-state {
           text-align: center;
-          padding: 60px 20px;
+          padding: 44px 24px;
           background: #ffffff;
           border-radius: 16px;
           border: 1px solid rgba(0, 0, 0, 0.08);
+          max-width: 720px;
+          margin: 12px auto 32px auto;
+        }
+
+        .orders-guest-state p {
+          max-width: 560px;
+          margin: 8px auto 0 auto;
+          color: #52525b;
+          font-size: 14px;
+          line-height: 1.5;
         }
 
         .orders-box-icon {
@@ -1721,6 +2058,7 @@ export default function OrdersList() {
 
         .guest-action-row, .empty-actions-row {
           display: flex;
+          flex-wrap: wrap;
           gap: 12px;
           justify-content: center;
           margin-top: 20px;
@@ -1736,6 +2074,6 @@ export default function OrdersList() {
           margin: 0 auto 16px auto;
         }
       ` }} />
-    </div>
+    </>
   );
 }

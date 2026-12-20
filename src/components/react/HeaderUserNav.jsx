@@ -25,7 +25,27 @@ export default function HeaderUserNav() {
   };
 
   if (loading) {
-    return <div style={{ width: 36, height: 36 }} />;
+    return (
+      <>
+        <div className="header-user-placeholder" aria-hidden="true" />
+        <style dangerouslySetInnerHTML={{ __html: `
+          .header-user-placeholder {
+            width: 96px;
+            height: 38px;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.32);
+            border: 1px solid rgba(23, 24, 32, 0.08);
+            box-sizing: border-box;
+          }
+          @media (max-width: 768px) {
+            .header-user-placeholder {
+              width: 44px;
+              height: 44px;
+            }
+          }
+        ` }} />
+      </>
+    );
   }
 
   if (!user) {
@@ -117,22 +137,24 @@ export default function HeaderUserNav() {
         }
 
         .user-avatar-btn {
-          width: 36px;
-          height: 36px;
+          width: 38px;
+          height: 38px;
           border-radius: 50%;
-          background: #18181b;
-          color: #ffffff;
-          border: 2px solid #ffffff;
-          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+          background: linear-gradient(180deg, #6452DC 0%, #5946D2 100%);
+          color: #FFFFFF;
+          border: 1.5px solid rgba(255, 255, 255, 0.9);
+          box-shadow:
+            0 6px 14px -4px rgba(89, 70, 210, 0.42),
+            inset 0 1px 0 rgba(255, 255, 255, 0.25);
           display: flex;
           align-items: center;
           justify-content: center;
           cursor: pointer;
-          transition: transform 0.15s ease;
+          transition: transform 0.15s ease, box-shadow 0.2s ease;
         }
 
         .user-avatar-btn:hover {
-          transform: scale(1.05);
+          transform: translateY(-1px) scale(1.03);
         }
 
         .user-initial {
@@ -149,34 +171,46 @@ export default function HeaderUserNav() {
 
         .user-dropdown {
           position: absolute;
-          top: calc(100% + 8px);
+          top: calc(100% + 10px);
           right: 0;
-          width: 220px;
-          background: #ffffff;
-          border: 1px solid rgba(0, 0, 0, 0.08);
-          border-radius: 12px;
-          box-shadow: 0 16px 36px rgba(0, 0, 0, 0.12);
+          width: 232px;
+          max-width: calc(100vw - 24px);
+          background: linear-gradient(155deg, rgba(255, 255, 255, 0.95) 0%, rgba(244, 240, 232, 0.9) 100%);
+          backdrop-filter: blur(20px) saturate(165%);
+          -webkit-backdrop-filter: blur(20px) saturate(165%);
+          border: 1px solid rgba(216, 209, 198, 0.85);
+          border-radius: 20px;
+          box-shadow:
+            0 18px 40px -10px rgba(23, 24, 32, 0.18),
+            0 4px 12px -2px rgba(23, 24, 32, 0.08),
+            inset 0 1px 0 #ffffff;
           z-index: 101;
-          padding: 8px 0;
+          padding: 8px;
           display: flex;
           flex-direction: column;
         }
 
+        @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+          .user-dropdown {
+            background: #FFFFFF;
+          }
+        }
+
         .user-dropdown-header {
-          padding: 10px 16px;
+          padding: 10px 12px;
           display: flex;
           flex-direction: column;
         }
 
         .user-name {
-          font-weight: 700;
+          font-weight: 800;
           font-size: 13px;
-          color: #111111;
+          color: #171820;
         }
 
         .user-email {
           font-size: 11px;
-          color: #71717a;
+          color: #545666;
           margin-top: 2px;
           overflow: hidden;
           text-overflow: ellipsis;
@@ -185,37 +219,38 @@ export default function HeaderUserNav() {
 
         .user-dropdown-divider {
           height: 1px;
-          background: #f4f4f5;
-          margin: 6px 0;
+          background: rgba(23, 24, 32, 0.09);
+          margin: 6px 8px;
         }
 
         .user-dropdown-item {
-          padding: 8px 16px;
+          padding: 9px 12px;
+          border-radius: 12px;
           font-size: 13px;
-          font-weight: 500;
-          color: #27272a;
+          font-weight: 600;
+          color: #171820;
           text-align: left;
           background: none;
           border: none;
           cursor: pointer;
           text-decoration: none;
           display: block;
-          transition: background-color 0.15s ease;
+          transition: background-color 0.15s ease, color 0.15s ease;
         }
 
         .user-dropdown-item:hover {
-          background-color: #f4f4f5;
-          color: #000000;
+          background-color: rgba(89, 70, 210, 0.08);
+          color: #5946D2;
         }
 
         .signout-item {
-          color: #dc2626;
-          font-weight: 600;
+          color: #DC2626;
+          font-weight: 700;
         }
 
         .signout-item:hover {
-          background-color: #fef2f2;
-          color: #b91c1c;
+          background-color: rgba(220, 38, 38, 0.09);
+          color: #B91C1C;
         }
       ` }} />
     </div>

@@ -71,15 +71,23 @@ export default function CollectionSidebar({
 
         .collection-sidebar-inner {
           position: sticky;
-          top: 86px;
-          background: #ffffff;
-          border: 1px solid #f4f4f5;
-          border-radius: 12px;
-          padding: 18px;
-          box-shadow: 0 2px 12px rgba(0, 0, 0, 0.03);
+          top: 94px;
+          background: var(--glass-surface-card);
+          backdrop-filter: var(--glass-blur-md);
+          -webkit-backdrop-filter: var(--glass-blur-md);
+          border: var(--glass-rim);
+          border-radius: 22px;
+          padding: 20px;
+          box-shadow: var(--glass-shadow-card);
           box-sizing: border-box;
-          max-height: calc(100vh - 110px);
+          max-height: calc(100vh - 114px);
           overflow-y: auto;
+        }
+
+        @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+          .collection-sidebar-inner {
+            background: var(--glass-fallback-card);
+          }
         }
 
         /* Custom subtle scrollbar */

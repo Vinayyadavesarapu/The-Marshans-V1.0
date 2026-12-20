@@ -45,6 +45,7 @@ export interface Order {
   total_amount: number;
   subtotal: number;
   shipping_amount: number;
+  cod_fee_amount?: number;
   discount_amount: number;
   coupon_code?: string;
   /** Human-readable fulfillment status, e.g. "Ready To Ship". */
@@ -55,6 +56,15 @@ export interface Order {
   transaction_id?: string;
   courier?: string;
   tracking_no?: string;
+  shiprocket_status?: string;
+  pickup_status?: string;
+  pickup_scheduled_date?: string;
+  track_url?: string;
+  refund_id?: string;
+  refund_amount?: number;
+  refund_status?: string;
+  refunded_at?: string;
+  status_history?: Array<{ status: string; note?: string; timestamp?: string; created_at?: string }>;
   shipping_address: {
     name?: string;
     phone?: string;
@@ -129,10 +139,16 @@ export function formatPaymentStatus(status: unknown): FormattedPaymentStatus {
   }
 }
 
-/** "READY_TO_SHIP" / "quality check" -> "Ready To Ship" / "Quality Check". Unpaid orders reflect payment status. */
-export function formatFulfillmentStatus(raw: unknown, paymentStatus?: unknown): string {
+/** "READY_TO_SHIP" / "quality check" -> "Ready To Ship" / "Quality Check". Unpaid online orders reflect payment status; confirmed COD proceeds. */
+export function formatFulfillmentStatus(raw: unknown, paymentStatus?: unknown, paymentMethod?: unknown): string {
   const payClean = str(paymentStatus).toLowerCase().trim();
-  if (payClean === 'pending' || payClean === 'pending_payment') {
+  const isCod = ['COD', 'CASH ON DELIVERY', 'CASH_ON_DELIVERY'].includes(str(paymentMethod).toUpperCase().trim());
+  if (payClean === 'refunded') {
+    const cleanRaw = str(raw).toLowerCase().trim();
+    if (cleanRaw === 'cancelled' || cleanRaw === 'refunded') return cleanRaw === 'cancelled' ? 'Cancelled' : 'Refunded';
+    return 'Refunded';
+  }
+  if (!isCod && (payClean === 'pending' || payClean === 'pending_payment')) {
     return 'Pending Payment';
   }
   if (payClean === 'failed') {
@@ -140,10 +156,18 @@ export function formatFulfillmentStatus(raw: unknown, paymentStatus?: unknown): 
   }
   const text = str(raw).replace(/[_\s]+/g, ' ').trim();
   if (!text || text.toLowerCase() === 'pending_payment' || text.toLowerCase() === 'pending') {
-    return payClean === 'paid' ? 'Order Placed' : 'Pending Payment';
+    return (payClean === 'paid' || isCod) ? 'Order Placed' : 'Pending Payment';
   }
-  return text
-    .toLowerCase()
+  const upperMap: Record<string, string> = {
+    'rto initiated': 'RTO Initiated',
+    'rto delivered': 'RTO Delivered',
+    'out for delivery': 'Out For Delivery',
+    'in transit': 'In Transit',
+    'delivery failed': 'Delivery Failed'
+  };
+  const lowerText = text.toLowerCase();
+  if (upperMap[lowerText]) return upperMap[lowerText];
+  return lowerText
     .split(' ')
     .map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : w))
     .join(' ');
@@ -246,15 +270,25 @@ export function normalizeOrder(raw: any): Order {
     total_amount: rupees(order, 'total_price', storeId),
     subtotal: rupees(order, 'subtotal', storeId),
     shipping_amount: rupees(order, 'shipping_charge', storeId),
+    cod_fee_amount: rupees(order, 'cod_fee', storeId),
     discount_amount: rupees(order, 'discount_total', storeId),
     coupon_code: order.coupon_code ? str(order.coupon_code) : undefined,
-    status: formatFulfillmentStatus(order.fulfillment_status || order.production_status || order.status, order.payment_status),
+    status: formatFulfillmentStatus(order.fulfillment_status || order.production_status || order.status, order.payment_status, order.payment_method),
     payment_status: order.payment_status ? str(order.payment_status) : undefined,
     payment_method: order.payment_method ? str(order.payment_method) : undefined,
     gateway_order_id: order.gateway_order_id ? str(order.gateway_order_id) : undefined,
     transaction_id: str(order.transaction_id || order.gateway_payment_id || order.gateway_order_id) || undefined,
-    courier: order.courier ? str(order.courier) : undefined,
-    tracking_no: order.tracking_no ? str(order.tracking_no) : undefined,
+    courier: order.courier_name ? str(order.courier_name) : (order.courier ? str(order.courier) : undefined),
+    tracking_no: order.awb_code ? str(order.awb_code) : (order.tracking_no ? str(order.tracking_no) : undefined),
+    shiprocket_status: order.shiprocket_status ? str(order.shiprocket_status) : undefined,
+    pickup_status: order.pickup_status ? str(order.pickup_status) : undefined,
+    pickup_scheduled_date: order.pickup_scheduled_date ? str(order.pickup_scheduled_date) : undefined,
+    track_url: order.track_url ? str(order.track_url) : undefined,
+    refund_id: order.refund_id ? str(order.refund_id) : undefined,
+    refund_amount: rupees(order, 'refund_amount', storeId),
+    refund_status: order.refund_status ? str(order.refund_status) : undefined,
+    refunded_at: order.refunded_at ? str(order.refunded_at) : undefined,
+    status_history: Array.isArray(order.status_history) ? order.status_history : undefined,
     shipping_address: {
       name: ship.name ? str(ship.name) : undefined,
       phone: ship.phone ? str(ship.phone) : undefined,

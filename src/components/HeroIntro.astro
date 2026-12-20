@@ -17,19 +17,20 @@
  * is at or below the navbar the hero is sealed — hidden and inert but keeping its layout space (no layout shift) — and
  * a passive scroll floor keeps the scroll position at or below the navbar until the page is refreshed.
  */
+import { HERO_VIDEO_ENABLED } from '../config/launchMode';
 const HERO = '/assets/hero/home/optimized';
 ---
 
 <div class="hero-page-flow">
   <h1 id="home-hero-title" class="mh-sr-only">THE MARSHANS — Made to be Discovered.</h1>
 
-  <section class="mh-hero" id="home-hero" data-mh-hero aria-labelledby="home-hero-title">
-    <!-- Runs before first paint. Poster choice: if the video will play → its first frame (the video reveals the
-         headline itself); reduced motion / Save-Data / 2G / no JS → the final frame, which contains the headline.
-         Scroll restoration is manual so a refresh always restarts the hero experience at the top. -->
+  <section class="mh-hero" id="home-hero" data-mh-hero data-video-enabled={HERO_VIDEO_ENABLED ? 'true' : 'false'} aria-labelledby="home-hero-title">
+    <!-- Runs before first paint. Poster choice: if HERO_VIDEO_ENABLED && video will play → its first frame;
+         when disabled (or reduced motion / Save-Data / 2G / no JS) → static final frame with headline, zero video fetched. -->
     <script is:inline>
       (function () {
         var hero = document.currentScript.parentElement;
+        var videoEnabled = hero.getAttribute('data-video-enabled') === 'true';
         var c = navigator.connection;
         var constrained = c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''));
         if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -40,23 +41,25 @@ const HERO = '/assets/hero/home/optimized';
           if (!returning) sessionStorage.removeItem('mh-hero-sealed'); // fresh load / refresh restarts the hero
         } catch (e) {}
         if (returning) hero.classList.add('is-sealed');
-        else if (!constrained && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) hero.classList.add('mh-will-play');
+        else if (videoEnabled && !constrained && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) hero.classList.add('mh-will-play');
       })();
     </script>
 
     <div class="mh-hero__stage">
-      <picture>
-        <source media="(max-width: 960px)" srcset={`${HERO}/hero-start-960.webp`} type="image/webp" />
-        <img
-          class="mh-hero__poster mh-hero__poster--start"
-          src={`${HERO}/hero-start-1920.webp`}
-          width="1920"
-          height="1080"
-          alt=""
-          fetchpriority="high"
-          decoding="async"
-        />
-      </picture>
+      {HERO_VIDEO_ENABLED && (
+        <picture>
+          <source media="(max-width: 960px)" srcset={`${HERO}/hero-start-960.webp`} type="image/webp" />
+          <img
+            class="mh-hero__poster mh-hero__poster--start"
+            src={`${HERO}/hero-start-1920.webp`}
+            width="1920"
+            height="1080"
+            alt=""
+            fetchpriority="high"
+            decoding="async"
+          />
+        </picture>
+      )}
       <picture>
         <source media="(max-width: 960px)" srcset={`${HERO}/hero-poster-960.webp`} type="image/webp" />
         <img
@@ -64,22 +67,25 @@ const HERO = '/assets/hero/home/optimized';
           src={`${HERO}/hero-poster-1920.webp`}
           width="1920"
           height="1080"
-          alt=""
-          loading="lazy"
+          alt="THE MARSHANS — Made to be Discovered"
+          fetchpriority={HERO_VIDEO_ENABLED ? 'low' : 'high'}
+          loading={HERO_VIDEO_ENABLED ? 'lazy' : 'eager'}
           decoding="async"
         />
       </picture>
-      <video
-        class="mh-hero__video"
-        data-src-large={`${HERO}/hero-1080.mp4`}
-        data-src-small={`${HERO}/hero-720.mp4`}
-        muted
-        playsinline
-        preload="none"
-        disablepictureinpicture
-        aria-hidden="true"
-        tabindex="-1"
-      ></video>
+      {HERO_VIDEO_ENABLED && (
+        <video
+          class="mh-hero__video"
+          data-src-large={`${HERO}/hero-1080.mp4`}
+          data-src-small={`${HERO}/hero-720.mp4`}
+          muted
+          playsinline
+          preload="none"
+          disablepictureinpicture
+          aria-hidden="true"
+          tabindex="-1"
+        ></video>
+      )}
     </div>
 
     <div class="mh-hero__clouds" aria-hidden="true">
@@ -203,9 +209,8 @@ const HERO = '/assets/hero/home/optimized';
       glideTo(navTargetTop());
     };
 
-    // 2. Video: one source, attached as soon as the first-paint poster has loaded (it stays the LCP image).
-    //    Never requested for reduced motion or Save-Data / 2G.
-    if (video && hero.classList.contains('mh-will-play')) {
+    // 2. Video: attached only when HERO_VIDEO_ENABLED is true and poster has loaded.
+    if (video && hero.dataset.videoEnabled === 'true' && hero.classList.contains('mh-will-play')) {
       let started = false;
       const startVideo = () => {
         if (started) return;
@@ -452,10 +457,13 @@ const HERO = '/assets/hero/home/optimized';
     left: 0;
     right: 0;
     bottom: 0;
-    height: 34%;
+    height: 36%;
     z-index: 3;
     pointer-events: none;
-    background: linear-gradient(to bottom, rgba(246, 238, 228, 0) 0%, rgba(246, 238, 228, 0.7) 55%, var(--mh-cream) 100%);
+    background:
+      radial-gradient(56% 65% at 24% 85%, rgba(89, 70, 210, 0.08), transparent 72%),
+      radial-gradient(50% 60% at 78% 85%, rgba(185, 168, 245, 0.14), transparent 72%),
+      linear-gradient(to bottom, rgba(244, 240, 232, 0) 0%, rgba(244, 240, 232, 0.72) 56%, var(--mh-cream) 100%);
   }
 
   .mh-hero__cue {
@@ -467,30 +475,43 @@ const HERO = '/assets/hero/home/optimized';
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 10px 18px;
+    padding: 12px 24px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.55);
-    border: 1px solid rgba(23, 61, 39, 0.12);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    color: #1f3d2b;
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.92) 0%, rgba(244, 240, 232, 0.84) 100%);
+    border: 1px solid rgba(216, 209, 198, 0.86);
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    box-shadow:
+      0 14px 30px -8px rgba(23, 24, 32, 0.2),
+      inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    color: #171820;
     font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     text-decoration: none;
     white-space: nowrap;
     opacity: calc(1 - var(--hero-p) * 3);
-    transition: background 0.2s ease;
+    transition: background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease, opacity 0.2s ease;
   }
 
   .mh-hero__cue:hover {
-    background: rgba(255, 255, 255, 0.8);
+    background: #5946D2;
+    border-color: rgba(255, 255, 255, 0.25);
+    color: #FFFFFF;
+    box-shadow:
+      0 18px 34px -8px rgba(89, 70, 210, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  }
+
+  .mh-hero__cue:active {
+    box-shadow:
+      inset 1px 2px 6px rgba(23, 24, 32, 0.22);
   }
 
   .mh-hero__cue:focus-visible {
-    outline: 3px solid #2f6b45;
+    outline: 3px solid #5946D2;
     outline-offset: 3px;
   }
 

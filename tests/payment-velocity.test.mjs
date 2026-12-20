@@ -107,7 +107,7 @@ test('3. Security rule: RAZORPAY_KEY_SECRET is never exposed in frontend files',
   }
 });
 
-test('4. checkPincodeServiceability sends pincode and payment_mode to /orders/serviceability', async () => {
+test('4. fetchShiprocketQuote sends pincode and Store 2 headers to /marshans/shipping/quote', async () => {
   installBrowser();
   let requestedUrl = '';
   let requestedBody = null;
@@ -120,29 +120,34 @@ test('4. checkPincodeServiceability sends pincode and payment_mode to /orders/se
       body: {
         success: true,
         data: {
-          status: 'serviceable',
-          serviceable: true,
-          carriers: [{ carrier_id: 'CR1', carrier_name: 'Carrier One' }],
           pincode: '500090',
-          payment_mode: 'prepaid',
-          message: 'Delivery is available for this PIN code.'
+          serviceable: true,
+          shipping_fee_paise: 8000,
+          shipping_fee_rupees: 80,
+          cod_available: true,
+          cod_fee_paise: 4000,
+          cod_fee_rupees: 40,
+          courier_name: 'Delhivery Air',
+          rate_source: 'shiprocket'
         }
       }
     };
   });
 
-  const { checkPincodeServiceability } = await loadModule('src/lib/api/shipping.ts');
-  const res = await checkPincodeServiceability('500090', 'prepaid');
+  const { fetchShiprocketQuote } = await loadModule('src/lib/api/shipping.ts');
+  const res = await fetchShiprocketQuote({ pincode: '500090' });
 
   assert.equal(res.serviceable, true);
   assert.equal(res.pincode, '500090');
-  assert.equal(requestedUrl, 'https://api.chipakk.shop/api/orders/serviceability');
-  assert.deepEqual(requestedBody, { pincode: '500090', payment_mode: 'prepaid' });
+  assert.equal(res.shipping_fee_rupees, 80);
+  assert.equal(res.cod_fee_rupees, 40);
+  assert.equal(requestedUrl, 'https://api.chipakk.shop/api/marshans/shipping/quote');
+  assert.equal(requestedBody.pincode, '500090');
 
   // Invalid pincode is rejected client-side before network call
-  const invalidRes = await checkPincodeServiceability('123');
+  const invalidRes = await fetchShiprocketQuote({ pincode: '123' });
   assert.equal(invalidRes.serviceable, false);
-  assert.equal(invalidRes.status, 'invalid_pin');
+  assert.match(invalidRes.error, /6-digit PIN code/i);
 });
 
 test('5. getOrderTracking requests /orders/:id/tracking and parses courier metadata and activities', async () => {
@@ -160,10 +165,10 @@ test('5. getOrderTracking requests /orders/:id/tracking and parses courier metad
           order_number: 'MSH-1101',
           fulfillment_status: 'shipped',
           payment_status: 'paid',
-          courier: 'BlueDart Air Express',
+          courier: 'Delhivery Air',
           tracking_no: 'BD-88992211',
           current_status: 'In Transit',
-          track_url: 'https://shazam.velocity.in/track/BD-88992211',
+          track_url: 'https://shiprocket.co/tracking/BD-88992211',
           activities: [
             {
               activity: 'Consignment picked up from Mallampet Hub',
@@ -182,7 +187,7 @@ test('5. getOrderTracking requests /orders/:id/tracking and parses courier metad
 
   assert.ok(res !== null);
   assert.equal(res.order_id, 101);
-  assert.equal(res.courier, 'BlueDart Air Express');
+  assert.equal(res.courier, 'Delhivery Air');
   assert.equal(res.tracking_no, 'BD-88992211');
   assert.equal(res.activities.length, 1);
   assert.equal(res.activities[0].location, 'Hyderabad');
@@ -203,11 +208,10 @@ test('6. CheckoutForm.jsx handles Razorpay Standard Checkout protocol', () => {
   // Razorpay payment method handling
   assert.ok(checkoutSrc.includes("paymentMethod"), 'CheckoutForm must have dedicated payment method handling');
 
-  // Serviceability check is integrated
-  // Velocity serviceability is temporarily bypassed at checkout (see checkout-direct-payment.test.mjs);
-  // the shipping.ts serviceability client itself is still covered by test 4 above.
-  assert.ok(!checkoutSrc.includes('checkPincodeServiceability'), 'CheckoutForm must not call the serviceability API while bypassed');
-  assert.ok(checkoutSrc.includes('isValidPincode(formData.postalCode)'), 'CheckoutForm must still validate the 6-digit PIN');
+  // Shiprocket serviceability quote client is integrated cleanly without Velocity
+  assert.ok(!checkoutSrc.includes('checkPincodeServiceability'), 'Obsolete checkPincodeServiceability must remain removed');
+  assert.ok(checkoutSrc.includes('fetchShiprocketQuote'), 'CheckoutForm must use fetchShiprocketQuote');
+  assert.ok(checkoutSrc.includes('isValidPincode(formData.postalCode)'), 'CheckoutForm must validate the 6-digit PIN');
 });
 
 test('7. Store Isolation: Payment and shipping client calls strictly enforce Store 2 headers', async () => {
@@ -223,11 +227,11 @@ test('7. Store Isolation: Payment and shipping client calls strictly enforce Sto
   });
 
   const { createPaymentOrder, verifyPaymentSignature } = await loadModule('src/lib/api/payments.ts');
-  const { checkPincodeServiceability } = await loadModule('src/lib/api/shipping.ts');
+  const { fetchShiprocketQuote } = await loadModule('src/lib/api/shipping.ts');
 
   await createPaymentOrder(88);
   await verifyPaymentSignature({ order_id: 88, razorpay_order_id: 'rzp_1', razorpay_payment_id: 'pay_1', razorpay_signature: 'sig_1' });
-  await checkPincodeServiceability('500090');
+  await fetchShiprocketQuote({ pincode: '500090' });
 
   for (const call of capturedCalls) {
     assert.equal(call.headers['X-Store-ID'], '2', `Endpoint ${call.url} must send X-Store-ID: 2`);

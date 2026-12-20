@@ -294,8 +294,8 @@ test('1.5 FT Lady Justice Edition (MRSH-CF-LJ-1.5FT) Suite', async (t) => {
     const astroSrc = readFileSync(resolve('src/pages/product/lady-justice.astro'), 'utf8');
     assert.match(astroSrc, /'1\.5 feet': ladyJustice1ft2ftImages/, 'lady-justice.astro must map 1.5 feet to existing product images');
 
-    // index.astro
-    const indexSrc = readFileSync(resolve('src/pages/index.astro'), 'utf8');
-    assert.match(indexSrc, /<span class="summary-edition-tag">1\.5 ft<\/span>/, 'index.astro must display 1.5 ft in summary tags');
+    // Homepage Lady Justice feature strip
+    const homeFeatureSrc = readFileSync(resolve('src/components/home/HomeLadyJusticeFeature.astro'), 'utf8');
+    assert.match(homeFeatureSrc, /<span class="summary-edition-tag">1\.5 ft<\/span>/, 'HomeLadyJusticeFeature must display 1.5 ft in summary tags');
   });
 });

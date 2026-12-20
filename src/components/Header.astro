@@ -1,12 +1,15 @@
 ---
 import MarshansNavbar from './react/MarshansNavbar.tsx';
+import { isCustomForgeOnly } from '../config/launchMode';
+
+const isLaunch = isCustomForgeOnly();
 ---
 
 <!-- The one site navbar. Sticky in normal flow (reserves its own height, never overlaps content at rest).
      The wrapper is transparent at rest so the page's own background shows through; only the logo, link pill and
      controls have surfaces. `data-site-navbar` is the homepage hero's hand-off target.
      When scrolled, an opaque warm cream background prevents headings, images and cards from visually clashing. -->
-<div class="site-header-sticky" id="site-navbar" data-site-navbar tabindex="-1">
+<div class:list={['site-header-sticky', { 'is-launch-header': isLaunch }]} id="site-navbar" data-site-navbar tabindex="-1">
   <MarshansNavbar client:load />
 </div>
 
@@ -30,10 +33,13 @@ import MarshansNavbar from './react/MarshansNavbar.tsx';
     z-index: 50;
     width: 100%;
     background: rgba(255, 255, 255, 0.72);
-    backdrop-filter: blur(14px) saturate(160%);
-    -webkit-backdrop-filter: blur(14px) saturate(160%);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.45);
-    box-shadow: 0 4px 20px -2px rgba(20, 31, 23, 0.04);
+    backdrop-filter: blur(16px) saturate(165%);
+    -webkit-backdrop-filter: blur(16px) saturate(165%);
+    border-bottom: 1px solid rgba(216, 209, 198, 0.65);
+    box-shadow:
+      0 6px 24px -6px rgba(23, 24, 32, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    transition: background-color 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
   }
 
   .site-header-sticky:focus {
@@ -52,25 +58,82 @@ import MarshansNavbar from './react/MarshansNavbar.tsx';
     scroll-padding-top: calc(var(--site-nav-h) + 8px);
   }
 
-  @media (max-width: 640px) {
+  @media (max-width: 768px) {
     :root {
-      --site-nav-h: 72px;
+      --site-nav-h: 64px;
     }
   }
 
-  /* Universal matte frosted-glass navigation background:
-     Subtle whitish tint, soft backdrop blur, balanced transparency and matte finish.
-     Distinguishes navigation while letting content softly show through. */
+  /* Universal matte frosted-glass bar on mobile & base fallback */
   .site-header-sticky {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(244, 240, 232, 0.72) 100%) !important;
+    background-color: rgba(244, 240, 232, 0.76) !important;
+    backdrop-filter: blur(16px) saturate(165%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(165%) !important;
+    border-bottom: 1px solid rgba(216, 209, 198, 0.72) !important;
+    box-shadow:
+      0 6px 24px -6px rgba(23, 24, 32, 0.07),
+      inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
+  }
+
+  .site-header-sticky.is-scrolled {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(244, 240, 232, 0.86) 100%) !important;
+    background-color: rgba(244, 240, 232, 0.88) !important;
+    backdrop-filter: blur(20px) saturate(175%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(175%) !important;
+    border-bottom: 1px solid rgba(23, 24, 32, 0.1) !important;
+    box-shadow:
+      0 10px 30px -6px rgba(23, 24, 32, 0.11),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+  }
+
+  /* Desktop >= 769px: transparent sticky shell hosting ONLY one unified Liquid Glass capsule */
+  @media (min-width: 769px) {
+    .site-header-sticky,
+    .site-header-sticky.is-scrolled {
+      background: transparent !important;
+      background-color: transparent !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      border-bottom: none !important;
+      box-shadow: none !important;
+      pointer-events: none;
+    }
+
+    .site-header-sticky.is-scrolled .navbar--pill .navbar-container {
+      background-color: rgba(250, 247, 242, 0.82);
+      border-color: rgba(255, 255, 255, 0.78);
+      box-shadow:
+        0 14px 36px -12px rgba(31, 28, 24, 0.15),
+        0 4px 12px -4px rgba(31, 28, 24, 0.06),
+        inset 0 1px 0 rgba(255, 255, 255, 0.92),
+        inset 0 -1px 0 rgba(31, 28, 24, 0.05);
+    }
+  }
+
+  @media (max-width: 768px) {
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      .site-header-sticky,
+      .site-header-sticky.is-scrolled {
+        background: #F4F0E8 !important;
+        background-color: #F4F0E8 !important;
+      }
+    }
+  }
+
+  /* Preserved live launch sticky header (https://themarshans.shop/) */
+  .site-header-sticky.is-launch-header,
+  .site-header-sticky.is-launch-header.is-scrolled {
     background: rgba(255, 255, 255, 0.72) !important;
     background-color: rgba(255, 255, 255, 0.72) !important;
     backdrop-filter: blur(14px) saturate(160%) !important;
     -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
     border-bottom: 1px solid rgba(255, 255, 255, 0.45) !important;
     box-shadow: 0 4px 20px -2px rgba(20, 31, 23, 0.04) !important;
+    pointer-events: auto !important;
   }
 
-  .site-header-sticky.is-scrolled {
+  .site-header-sticky.is-launch-header.is-scrolled {
     background: rgba(255, 255, 255, 0.82) !important;
     background-color: rgba(255, 255, 255, 0.82) !important;
     backdrop-filter: blur(16px) saturate(170%) !important;

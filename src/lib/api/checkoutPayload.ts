@@ -39,6 +39,8 @@ export interface OrderPayload {
     name: string;
     phone: string;
     address: string;
+    address_line1?: string;
+    address_line2?: string;
     city: string;
     state: string;
     pincode: string;
@@ -89,6 +91,8 @@ export function buildOrderPayload(
       name: (form.fullName || '').trim(),
       phone: (form.phone || '').trim(),
       address: line2 ? `${line1}, ${line2}` : line1,
+      address_line1: line1,
+      ...(line2 ? { address_line2: line2 } : {}),
       city: (form.city || '').trim(),
       state: (form.state || '').trim(),
       pincode: (form.postalCode || '').trim(),

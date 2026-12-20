@@ -137,7 +137,7 @@ export interface OrderTracking {
 }
 
 /**
- * Fetch real-time order tracking details (including Velocity / courier updates)
+ * Fetch real-time order tracking details (including Shiprocket / courier updates)
  */
 export async function getOrderTracking(orderId: string | number): Promise<OrderTracking | null> {
   const clean = String(orderId).trim();
@@ -152,4 +152,65 @@ export async function getOrderTracking(orderId: string | number): Promise<OrderT
     console.error('Failed to retrieve order tracking info:', err);
   }
   return null;
+}
+
+export interface GuestTrackOrderResult {
+  id: number | string;
+  order_number: string;
+  is_custom_forge: boolean;
+  payment_method: string;
+  payment_status: string;
+  fulfillment_status: string;
+  shiprocket_status: string | null;
+  current_status: string;
+  subtotal_rupees: number;
+  discount_rupees: number;
+  shipping_charge_rupees: number;
+  cod_fee_rupees: number;
+  total_price_rupees: number;
+  coupon_code: string | null;
+  refund_status: string | null;
+  refund_id: string | null;
+  refund_amount_rupees: number;
+  courier: string | null;
+  tracking_no: string | null;
+  track_url: string | null;
+  pickup_date: string | null;
+  delivered_date: string | null;
+  shipping_city: string | null;
+  shipping_state: string | null;
+  shipping_pincode: string | null;
+  created_at: string;
+  timeline: Array<{ status: string; note?: string | null; created_at: string }>;
+  activities: TrackingActivity[];
+}
+
+export async function trackGuestOrder(params: {
+  orderNumber: string;
+  contact?: string;
+  guestOrderToken?: string;
+}): Promise<{ success: boolean; order?: GuestTrackOrderResult; error?: string }> {
+  const cleanOrderNum = String(params.orderNumber || '').trim().toUpperCase();
+  if (!cleanOrderNum) {
+    return { success: false, error: 'Please enter your order number.' };
+  }
+  try {
+    const res = await apiClient<GuestTrackOrderResult>('/marshans/orders/track', {
+      method: 'POST',
+      headers: params.guestOrderToken
+        ? { 'X-Guest-Order-Token': params.guestOrderToken }
+        : undefined,
+      body: JSON.stringify({
+        order_number: cleanOrderNum,
+        contact: params.contact ? String(params.contact).trim() : '',
+        guest_order_token: params.guestOrderToken || undefined
+      })
+    });
+    if (res && res.success && res.data) {
+      return { success: true, order: res.data };
+    }
+    return { success: false, error: res?.error || 'Could not verify order tracking details.' };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Unable to verify order tracking details.' };
+  }
 }

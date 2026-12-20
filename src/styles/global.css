@@ -1,23 +1,23 @@
 /* =========================================================
-   THE MARSHANS — Global Storefront Styling (Light / White Direction)
+   THE MARSHANS — Global Storefront Styling (Creative Canvas)
    ========================================================= */
 
 :root {
-  --color-bg: #ffffff;
-  --color-surface: #f8fafc;
-  --color-surface-hover: #f1f5f9;
-  --color-border: rgba(0, 0, 0, 0.08);
-  --color-border-hover: rgba(0, 0, 0, 0.2);
-  --color-text-main: #111111;
-  --color-text-muted: #64748b;
-  --color-text-light: #94a3b8;
-  --color-accent: #e11d48;
-  --color-accent-hover: #be123c;
-  --radius-sm: 6px;
-  --radius-md: 12px;
+  --color-bg: #F4F0E8;
+  --color-surface: #FFFFFF;
+  --color-surface-hover: #F4F0E8;
+  --color-border: rgba(23, 24, 32, 0.1);
+  --color-border-hover: rgba(89, 70, 210, 0.36);
+  --color-text-main: #171820;
+  --color-text-muted: #545666;
+  --color-text-light: #6E7082;
+  --color-accent: #5946D2;
+  --color-accent-hover: #4835BF;
+  --radius-sm: 8px;
+  --radius-md: 14px;
   --radius-lg: 20px;
-  --shadow-subtle: 0 4px 20px rgba(0, 0, 0, 0.04);
-  --shadow-hover: 0 12px 32px rgba(0, 0, 0, 0.08);
+  --shadow-subtle: 0 4px 20px rgba(23, 24, 32, 0.05);
+  --shadow-hover: 0 12px 32px rgba(23, 24, 32, 0.1);
 }
 
 html, body {

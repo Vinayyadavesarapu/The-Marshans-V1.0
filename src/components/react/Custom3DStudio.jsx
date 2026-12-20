@@ -31,6 +31,17 @@ export default function Custom3DStudio() {
     }
   };
 
+  const PALETTE_SWATCHES = [
+    { name: 'Obsidian Black', hex: '#18181b' },
+    { name: 'Polar White', hex: '#ffffff', border: true },
+    { name: 'Cyber Crimson', hex: '#e11d48' },
+    { name: 'Silk Gold', hex: '#eab308' },
+    { name: 'Electric Cyan', hex: '#0284c7' },
+    { name: 'Sage Industrial', hex: '#15803d' },
+    { name: 'Slate Grey', hex: '#64748b' }
+  ];
+  const activeSwatch = PALETTE_SWATCHES.find((c) => c.name === color) || PALETTE_SWATCHES[0];
+
   // Live estimated quote
   const quote = useMemo(() => {
     return calculateEstimatedQuote({
@@ -55,7 +66,7 @@ export default function Custom3DStudio() {
       sku: `CST-3D-${Date.now().toString().slice(-4)}`,
       price: quote,
       quantity: 1,
-      imageUrl: '/assets/custom-3d/custom-hero.svg',
+      imageUrl: '/assets/custom-3d/hero/custom-3d-hero.svg',
       categoryName: 'Custom Fabrication',
       material: `${material.toUpperCase()} (${color}, ${infill}% Infill)`,
       finishing: `${finishing.replace('_', ' ').toUpperCase()}`
@@ -179,15 +190,7 @@ export default function Custom3DStudio() {
             <h3>Filament / Resin Color</h3>
           </div>
           <div className="color-swatch-row">
-            {[
-              { name: 'Obsidian Black', hex: '#18181b' },
-              { name: 'Polar White', hex: '#ffffff', border: true },
-              { name: 'Cyber Crimson', hex: '#e11d48' },
-              { name: 'Silk Gold', hex: '#eab308' },
-              { name: 'Electric Cyan', hex: '#0284c7' },
-              { name: 'Sage Industrial', hex: '#15803d' },
-              { name: 'Slate Grey', hex: '#64748b' }
-            ].map((c) => (
+            {PALETTE_SWATCHES.map((c) => (
               <button
                 key={c.name}
                 type="button"
@@ -320,12 +323,29 @@ export default function Custom3DStudio() {
 
           <div className="quote-metrics-list">
             <div className="metric-row">
+              <span>Bounding Box</span>
+              <strong>{dimensions.x} × {dimensions.y} × {dimensions.z} mm</strong>
+            </div>
+            <div className="metric-row">
               <span>Model Weight</span>
               <strong>~{approxWeightGrams} grams</strong>
             </div>
             <div className="metric-row">
               <span>Material</span>
-              <strong>{material.toUpperCase().replace('_', ' ')} ({color})</strong>
+              <strong className="metric-color-val">
+                <span
+                  className="metric-color-dot"
+                  style={{
+                    backgroundColor: activeSwatch.hex,
+                    border: activeSwatch.border ? '1px solid #d4d4d8' : 'none'
+                  }}
+                />
+                {material.toUpperCase().replace('_', ' ')} ({color})
+              </strong>
+            </div>
+            <div className="metric-row">
+              <span>Infill &amp; Finish</span>
+              <strong>{infill}% • {finishing.replace('_', ' ')}</strong>
             </div>
             <div className="metric-row">
               <span>Layer Thickness</span>
@@ -392,7 +412,7 @@ export default function Custom3DStudio() {
                 <input
                   type="email"
                   required
-                  placeholder="engineer@company.com"
+                  placeholder="rahul@gmail.com"
                   value={contactEmail}
                   onChange={(e) => setContactEmail(e.target.value)}
                   className="form-input"
@@ -407,7 +427,40 @@ export default function Custom3DStudio() {
       </div>
 
 
+      {/* Mobile Floating Thumb-Zone Custom Quote & Action Dock */}
+      <div className="custom-studio-mobile-sticky-bar" aria-label="Estimated fabrication quote and add action">
+        <div className="sticky-total-meta">
+          <span className="sticky-total-label">Est. Quote • ~{approxWeightGrams}g</span>
+          <span className="sticky-total-val">₹{quote.toLocaleString('en-IN')}</span>
+        </div>
+        <button
+          type="button"
+          onClick={handleAddToCart}
+          className={`btn btn-primary ${addedToCart ? 'is-added' : ''}`}
+        >
+          {addedToCart ? '✓ Added Job' : 'Add Custom Job →'}
+        </button>
+      </div>
+
       <style dangerouslySetInnerHTML={{ __html: `
+        .custom-studio-mobile-sticky-bar {
+          display: none;
+        }
+
+        .metric-color-val {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+        }
+
+        .metric-color-dot {
+          width: 11px;
+          height: 11px;
+          border-radius: 50%;
+          display: inline-block;
+          flex-shrink: 0;
+          box-shadow: 0 0 0 1px rgba(20, 37, 26, 0.16);
+        }
         .custom-studio-grid {
           display: grid;
           grid-template-columns: 1.6fr 1fr;
@@ -507,8 +560,8 @@ export default function Custom3DStudio() {
           width: 28px;
           height: 28px;
           border-radius: 50%;
-          background: #18181b;
-          color: #ffffff;
+          background: #171820;
+          color: #FFFFFF;
           font-family: var(--font-display, Impact, sans-serif);
           font-size: 14px;
           display: flex;
@@ -519,7 +572,7 @@ export default function Custom3DStudio() {
         .card-title-row h3 {
           font-size: 16px;
           font-weight: 800;
-          color: #09090b;
+          color: #171820;
           margin: 0;
         }
 
@@ -530,23 +583,26 @@ export default function Custom3DStudio() {
         }
 
         .mat-select-btn {
-          background: #ffffff;
-          border: 1px solid rgba(0, 0, 0, 0.12);
-          border-radius: 10px;
+          background: var(--skeu-light-bg);
+          border: 1px solid var(--neo-border);
+          box-shadow: var(--neo-shadow-sm);
+          border-radius: 14px;
           padding: 14px 18px;
           text-align: left;
           cursor: pointer;
-          transition: all 0.15s ease;
+          transition: transform 0.16s ease, box-shadow 0.18s ease, background 0.18s ease;
         }
 
-        .mat-select-btn:hover {
-          border-color: #111111;
+        .mat-select-btn:hover:not(.active) {
+          box-shadow: var(--neo-shadow-md);
+          transform: translateY(-1px);
         }
 
         .mat-select-btn.active {
-          border-color: #111111;
-          background: #f8fafc;
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+          border-color: var(--mh-forest-deep);
+          background: var(--skeu-dark-bg);
+          color: var(--mh-ground-cream);
+          box-shadow: var(--skeu-dark-shadow);
         }
 
         .mat-btn-top {
@@ -590,16 +646,24 @@ export default function Custom3DStudio() {
           gap: 8px;
           padding: 8px 14px;
           border-radius: 9999px;
-          background: #ffffff;
-          border: 1px solid rgba(0, 0, 0, 0.15);
+          background: var(--skeu-light-bg);
+          border: 1px solid var(--neo-border);
+          box-shadow: var(--neo-shadow-sm);
+          color: var(--mh-forest-deep);
           cursor: pointer;
-          transition: all 0.15s ease;
+          transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+        }
+
+        .color-swatch-btn:hover:not(.active) {
+          box-shadow: var(--neo-shadow-md);
+          transform: translateY(-1px);
         }
 
         .color-swatch-btn.active {
-          border-color: #111111;
-          background: #18181b;
-          color: #ffffff;
+          border-color: var(--mh-forest-deep);
+          background: var(--skeu-dark-bg);
+          color: var(--mh-ground-cream);
+          box-shadow: var(--skeu-dark-shadow);
         }
 
         .swatch-circle {
@@ -643,12 +707,13 @@ export default function Custom3DStudio() {
 
         .infill-note {
           font-size: 11px;
-          color: #e11d48;
+          color: #5946D2;
           font-weight: 700;
         }
 
         .range-slider {
           width: 100%;
+          accent-color: #5946D2;
           cursor: pointer;
         }
 
@@ -663,14 +728,19 @@ export default function Custom3DStudio() {
           align-items: flex-start;
           gap: 12px;
           padding: 14px;
-          border: 1px solid rgba(0, 0, 0, 0.12);
-          border-radius: 10px;
+          background: var(--skeu-light-bg);
+          border: 1px solid var(--neo-border);
+          box-shadow: var(--neo-shadow-sm);
+          border-radius: 14px;
           cursor: pointer;
+          transition: transform 0.16s ease, box-shadow 0.16s ease;
         }
 
         .finish-option-card.active {
-          border-color: #111111;
-          background: #f8fafc;
+          border-color: var(--mh-forest-deep);
+          background: var(--skeu-dark-bg);
+          color: var(--mh-ground-cream);
+          box-shadow: var(--skeu-dark-shadow);
         }
 
         .finish-option-card strong {
@@ -700,7 +770,7 @@ export default function Custom3DStudio() {
           font-size: 10px;
           font-weight: 800;
           letter-spacing: 0.16em;
-          color: #0284c7;
+          color: #5946D2;
           text-transform: uppercase;
         }
 
@@ -708,7 +778,7 @@ export default function Custom3DStudio() {
           font-family: var(--font-display, Impact, sans-serif);
           font-size: 26px;
           letter-spacing: 0.04em;
-          color: #09090b;
+          color: #171820;
           margin: 4px 0 16px 0;
         }
 
@@ -722,13 +792,13 @@ export default function Custom3DStudio() {
         .currency-symbol {
           font-family: var(--font-display, Impact, sans-serif);
           font-size: 32px;
-          color: #09090b;
+          color: #171820;
         }
 
         .quote-amount {
           font-family: var(--font-display, Impact, sans-serif);
           font-size: 54px;
-          color: #09090b;
+          color: #171820;
           line-height: 1;
         }
 
@@ -744,8 +814,8 @@ export default function Custom3DStudio() {
           flex-direction: column;
           gap: 12px;
           padding: 16px 0;
-          border-top: 1px solid #f4f4f5;
-          border-bottom: 1px solid #f4f4f5;
+          border-top: 1px solid rgba(20, 37, 26, 0.08);
+          border-bottom: 1px solid rgba(20, 37, 26, 0.08);
           margin-bottom: 24px;
         }
 
@@ -840,9 +910,10 @@ export default function Custom3DStudio() {
           font-size: 12px;
           font-weight: 600;
           color: #15803d;
-          background: #f0fdf4;
-          padding: 10px;
-          border-radius: 6px;
+          background: rgba(240, 253, 244, 0.9);
+          border: 1px solid rgba(21, 128, 61, 0.24);
+          padding: 10px 12px;
+          border-radius: 12px;
         }
 
         @media (max-width: 960px) {
@@ -851,6 +922,23 @@ export default function Custom3DStudio() {
           }
           .quote-summary-card {
             position: static;
+          }
+        }
+
+        @media (max-width: 560px) {
+          .dimensions-inputs-grid {
+            grid-template-columns: 1fr;
+            gap: 12px;
+          }
+          .rfq-mini-form {
+            flex-direction: column;
+          }
+          .upload-drop-zone {
+            padding: 28px 16px;
+          }
+          .studio-card,
+          .quote-summary-card {
+            padding: 20px 16px;
           }
         }
       ` }} />

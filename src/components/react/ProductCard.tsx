@@ -268,18 +268,19 @@ export default function ProductCard({ product, className = '', imageLoading = 'l
         .marshans-product-card-wrap {
           position: relative;
           width: 100%;
-          background: #ffffff;
-          border-radius: 28px;
+          background: var(--glass-surface-card);
+          border-radius: 24px;
           overflow: hidden;
-          box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.08), 0 4px 14px -2px rgba(0, 0, 0, 0.03);
-          transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+          border: var(--glass-rim);
+          box-shadow: var(--glass-shadow-card);
+          transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.28s ease;
           box-sizing: border-box;
-          border: none;
         }
 
         .marshans-product-card-wrap:hover {
           transform: translateY(-5px);
-          box-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.12), 0 8px 20px -2px rgba(0, 0, 0, 0.05);
+          box-shadow: var(--glass-shadow-hover);
+          border-color: rgba(255, 255, 255, 0.96);
         }
 
         .marshans-image-link {
@@ -385,17 +386,18 @@ export default function ProductCard({ product, className = '', imageLoading = 'l
         /* Bottom Info Panel */
         .marshans-info-panel {
           position: relative;
-          background: #ffffff;
-          border-top-left-radius: 24px;
-          border-top-right-radius: 24px;
+          background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, #F4F0E8 100%);
+          border-top: 1px solid rgba(216, 209, 198, 0.7);
+          border-top-left-radius: 20px;
+          border-top-right-radius: 20px;
           margin-top: -14px;
           z-index: 2;
-          padding: 22px 20px 22px 20px;
+          padding: 20px 18px 18px 18px;
           display: flex;
           flex-direction: column;
           flex-grow: 1;
           justify-content: space-between;
-          gap: 16px;
+          gap: 14px;
           box-sizing: border-box;
         }
 
@@ -411,7 +413,7 @@ export default function ProductCard({ product, className = '', imageLoading = 'l
           font-weight: 800;
           letter-spacing: 0.16em;
           text-transform: uppercase;
-          color: #09090b;
+          color: #171820;
           line-height: 1.25;
           margin: 0;
           display: -webkit-box;
@@ -426,26 +428,30 @@ export default function ProductCard({ product, className = '', imageLoading = 'l
           font-weight: 600;
           letter-spacing: 0.4em;
           text-transform: uppercase;
-          color: #71717a;
+          color: #545666;
         }
 
         .marshans-bottom-row {
           display: flex;
           align-items: flex-end;
           justify-content: space-between;
-          gap: 12px;
+          gap: 10px;
           margin-top: auto;
+          min-width: 0;
         }
 
         .marshans-pricing-group {
           display: flex;
           flex-direction: column;
+          min-width: 0;
+          flex: 1;
         }
 
         .marshans-price-display {
           display: flex;
           align-items: baseline;
-          gap: 8px;
+          flex-wrap: wrap;
+          gap: 6px;
         }
 
         .marshans-current-price {
@@ -465,32 +471,41 @@ export default function ProductCard({ product, className = '', imageLoading = 'l
           text-decoration: line-through;
         }
 
-        /* Glowing Amber Circular Cart Button */
+        /* Tactile Circular Cart Button */
         .marshans-cart-action-btn {
-          width: 58px;
-          height: 58px;
+          width: 52px;
+          height: 52px;
           border-radius: 50%;
-          background: #09090b;
-          border: none;
+          background: var(--cc-btn-primary-bg);
+          border: 1px solid rgba(255, 255, 255, 0.24);
           display: flex;
           align-items: center;
           justify-content: center;
           cursor: pointer;
           flex-shrink: 0;
-          /* Warm golden/amber halo glow matching reference */
-          box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.42), 0 0 22px 5px rgba(245, 158, 11, 0.32);
-          transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+          box-shadow: var(--cc-btn-primary-shadow);
+          transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, background 0.2s ease;
         }
 
         .marshans-cart-action-btn:hover {
           transform: scale(1.06);
-          box-shadow: 0 0 0 2.5px rgba(251, 191, 36, 0.6), 0 0 28px 7px rgba(245, 158, 11, 0.45);
+          background: var(--cc-btn-primary-hover);
+          box-shadow:
+            0 12px 26px -6px rgba(89, 70, 210, 0.6),
+            inset 0 1px 0 rgba(255, 255, 255, 0.28);
+        }
+
+        .marshans-cart-action-btn:active:not(:disabled) {
+          transform: scale(0.96);
+          box-shadow:
+            0 3px 8px -2px rgba(89, 70, 210, 0.4),
+            inset 0 2px 5px rgba(23, 24, 32, 0.3);
         }
 
         .marshans-cart-action-btn.is-added {
           background: #15803d;
-          box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.4), 0 0 22px 5px rgba(34, 197, 94, 0.35);
-          transform: scale(1.05);
+          box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.36), 0 8px 20px -4px rgba(21, 128, 61, 0.42);
+          transform: scale(1.04);
         }
 
         .marshans-cart-action-btn:disabled,
@@ -503,43 +518,59 @@ export default function ProductCard({ product, className = '', imageLoading = 'l
 
         @media (max-width: 480px) {
           .marshans-product-card-wrap {
-            border-radius: 24px;
+            border-radius: 20px;
           }
           .marshans-badge-pill {
-            top: 12px;
-            left: 12px;
-            padding: 6px 14px;
-            font-size: 10px;
+            top: 10px;
+            left: 10px;
+            padding: 5px 10px;
+            font-size: 9px;
+            letter-spacing: 0.22em;
           }
           .marshans-wishlist-btn {
-            top: 12px;
-            right: 12px;
-            width: 38px;
-            height: 38px;
+            top: 10px;
+            right: 10px;
+            width: 34px;
+            height: 34px;
           }
           .marshans-info-panel {
-            padding: 16px 14px 16px 14px;
-            border-top-left-radius: 20px;
-            border-top-right-radius: 20px;
+            padding: 12px 10px 10px 10px;
+            border-top-left-radius: 16px;
+            border-top-right-radius: 16px;
+            gap: 8px;
           }
           .marshans-product-title {
-            font-size: 17px;
+            font-size: 13.5px;
+            letter-spacing: 0.06em;
+          }
+          .marshans-product-subtitle {
+            font-size: 8.5px;
+            letter-spacing: 0.14em;
+          }
+          .marshans-bottom-row {
+            gap: 6px;
+          }
+          .marshans-price-display {
+            gap: 2px 5px;
           }
           .marshans-current-price {
-            font-size: 20px;
+            font-size: 16px;
+          }
+          .marshans-compare-price {
+            font-size: 11px;
           }
           .marshans-cart-action-btn {
-            width: 48px;
-            height: 48px;
+            width: 38px;
+            height: 38px;
           }
         }
 
         .login-modal-backdrop {
           position: fixed;
           inset: 0;
-          background: rgba(0, 0, 0, 0.75);
-          backdrop-filter: blur(8px);
-          -webkit-backdrop-filter: blur(8px);
+          background: rgba(20, 37, 26, 0.42);
+          backdrop-filter: blur(10px);
+          -webkit-backdrop-filter: blur(10px);
           z-index: 9999;
           display: flex;
           align-items: center;
@@ -550,14 +581,16 @@ export default function ProductCard({ product, className = '', imageLoading = 'l
 
         .login-modal-card {
           position: relative;
-          background: #ffffff;
-          border: 1px solid rgba(0, 0, 0, 0.1);
-          border-radius: 8px;
+          background: var(--glass-surface-elevated);
+          backdrop-filter: var(--glass-blur-lg);
+          -webkit-backdrop-filter: var(--glass-blur-lg);
+          border: var(--glass-rim);
+          border-radius: 24px;
           padding: 36px 32px;
           max-width: 440px;
           width: 100%;
           text-align: center;
-          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+          box-shadow: var(--glass-shadow);
           animation: modalScaleUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
         }
 

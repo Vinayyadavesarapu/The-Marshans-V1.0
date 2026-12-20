@@ -235,7 +235,7 @@ export default function ProfileManager() {
                   required
                   value={formData.fullName}
                   onChange={handleChange}
-                  placeholder="e.g. Vinay Yadav"
+                  placeholder="Rahul"
                   className="form-input"
                 />
               </div>
@@ -249,7 +249,7 @@ export default function ProfileManager() {
                   maxLength={10}
                   value={formData.phone}
                   onChange={handleChange}
-                  placeholder="9876543210"
+                  placeholder="12345678"
                   className="form-input"
                 />
               </div>
@@ -264,7 +264,7 @@ export default function ProfileManager() {
                 required
                 value={formData.addressLine1}
                 onChange={handleChange}
-                placeholder="Flat / Building / House No, Street"
+                placeholder="Flat 101, Example Street"
                 className="form-input"
               />
             </div>
@@ -319,7 +319,7 @@ export default function ProfileManager() {
                   maxLength={6}
                   value={formData.postalCode}
                   onChange={handleChange}
-                  placeholder="560001"
+                  placeholder="500001"
                   className="form-input"
                 />
               </div>

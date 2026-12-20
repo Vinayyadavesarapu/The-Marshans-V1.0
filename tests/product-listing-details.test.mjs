@@ -101,13 +101,15 @@ test('8. False "Free Shipping on orders above ₹999" claim is removed', () => {
   assert.equal(masterContent.includes('Free Shipping'), false, 'Free Shipping head must be removed from ProductMasterView');
   assert.equal(masterContent.includes('orders above ₹999'), false, 'orders above ₹999 must be removed from ProductMasterView');
   assert.match(masterContent, /Standard Delivery/, 'Standard Delivery must be displayed');
-  assert.match(masterContent, /₹50 flat rate across India/, '₹50 flat rate must be displayed');
+  assert.match(masterContent, /₹80 prepaid shipping across India/, '₹80 prepaid shipping must be displayed');
+  assert.equal(masterContent.includes('₹50'), false, 'Obsolete ₹50 must be removed from ProductMasterView');
 
   const actionsContent = readFileSync(resolve('src/components/react/ProductDetailActions.jsx'), 'utf8');
   assert.equal(actionsContent.includes('Free Shipping'), false, 'Free Shipping head must be removed from ProductDetailActions');
   assert.equal(actionsContent.includes('orders above ₹999'), false, 'orders above ₹999 must be removed from ProductDetailActions');
   assert.match(actionsContent, /Standard Delivery/, 'Standard Delivery must be displayed');
-  assert.match(actionsContent, /₹50 flat rate across India/, '₹50 flat rate must be displayed');
+  assert.match(actionsContent, /₹80 prepaid shipping across India/, '₹80 prepaid shipping must be displayed');
+  assert.equal(actionsContent.includes('₹50'), false, 'Obsolete ₹50 must be removed from ProductDetailActions');
 });
 
 test('9. ProductCard does not nest interactive buttons inside anchors', () => {
@@ -124,15 +126,16 @@ test('9. ProductCard does not nest interactive buttons inside anchors', () => {
   assert.match(cardContent, /<button[^>]*className=\{`marshans-cart-action-btn/, 'Cart is an independent button');
 });
 
-test('10. Product detail enforces quantity limits and provides feedback', () => {
+test('10. Product detail defaults add-to-bag to quantity 1 with compact toast (quantity adjusts in cart)', () => {
   const masterContent = readFileSync(resolve('src/components/react/ProductMasterView.tsx'), 'utf8');
-  assert.match(masterContent, /const maxQty = typeof product\.stock === 'number' && product\.stock > 0 \? Math\.min\(10, product\.stock\) : 10;/, 'Max quantity must be capped at 10 or stock');
-  assert.match(masterContent, /setQtyFeedback\(`Maximum limit of \$\{maxQty\} units reached`\);/, 'Provides feedback when quantity limit is hit');
-  assert.match(masterContent, /qty-feedback-banner/, 'Feedback banner element rendered in DOM');
+  assert.equal(masterContent.includes('stepper-box'), false, 'ProductMasterView must not display a quantity selector above Add to Bag');
+  assert.match(masterContent, /quantity:\s*1/, 'ProductMasterView must default add-to-bag to quantity 1');
+  assert.match(masterContent, /Added to your bag/, 'ProductMasterView must display compact Added to your bag toast');
 
   const actionsContent = readFileSync(resolve('src/components/react/ProductDetailActions.jsx'), 'utf8');
-  assert.match(actionsContent, /const maxQty = typeof product\.stock === 'number' && product\.stock > 0 \? Math\.min\(10, product\.stock\) : 10;/, 'Max quantity must be capped at 10 or stock in actions');
-  assert.match(actionsContent, /setQtyFeedback\(`Maximum limit of \$\{maxQty\} units reached`\);/, 'Provides feedback when quantity limit is hit in actions');
+  assert.equal(actionsContent.includes('quantity-counter-box'), false, 'ProductDetailActions must not display a quantity selector above Add to Bag');
+  assert.match(actionsContent, /quantity:\s*1/, 'ProductDetailActions must default add-to-bag to quantity 1');
+  assert.match(actionsContent, /Added to your bag/, 'ProductDetailActions must display compact Added to your bag toast');
 });
 
 test('11. Customer claims verification: sub-micron removed and return policy aligned', () => {

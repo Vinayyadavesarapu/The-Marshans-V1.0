@@ -6,18 +6,34 @@ import { loadModule, installBrowser } from './helpers/load.mjs';
 
 const product = (id, extra = {}) => ({ id, name: `P${id}`, slug: `p${id}`, price: 100, category_slug: 'lumo', is_best_seller: false, featured: false, ...extra });
 
-test('carousel uses the featured flag, never best-seller claims (falls back to New Arrivals)', async () => {
+test('carousel uses the featured flag, never best-seller claims (falls back to New Arrivals) and enforces max 6 products', async () => {
   installBrowser();
-  const { pickShowcase } = await loadModule('src/components/home/HomeShowcase.tsx');
-  const unflagged = [1, 2, 3, 4, 5, 6, 7].map((id) => product(id));
-  const none = pickShowcase(unflagged);
-  assert.equal(none.mode, 'new');
-  assert.deepEqual(none.items.map((p) => p.id), [1, 2, 3, 4, 5], 'newest five, API order, max 5');
+  const { pickShowcase, MAX_SHOWCASE_ITEMS, getCoverflowOffset } = await loadModule('src/components/home/HomeShowcase.tsx');
+  assert.equal(MAX_SHOWCASE_ITEMS, 6, 'strict display capacity of 6 items');
+
+  const eight = [1, 2, 3, 4, 5, 6, 7, 8].map((id) => product(id));
+  const capped = pickShowcase(eight);
+  assert.equal(capped.mode, 'new');
+  assert.deepEqual(capped.items.map((p) => p.id), [1, 2, 3, 4, 5, 6], '8 products capped at 6 in API order');
+
+  const three = [1, 2, 3].map((id) => product(id));
+  assert.equal(pickShowcase(three).items.length, 3, 'fewer than 6 products shown without placeholder fabrication');
 
   const flagged = pickShowcase([product(1), product(2, { is_best_seller: true }), product(3, { featured: true }), product(4)]);
   assert.equal(flagged.mode, 'featured');
   assert.deepEqual(flagged.items.map((p) => p.id), [3], 'only featured products; best sellers belong to their own section');
   assert.deepEqual(pickShowcase([]).items, []);
+
+  assert.equal(getCoverflowOffset(0, 0, 6), 0);
+  assert.equal(getCoverflowOffset(5, 0, 6), -1);
+  assert.equal(getCoverflowOffset(1, 0, 6), 1);
+
+  const showcaseSrc = readFileSync(resolve('src/components/home/HomeShowcase.tsx'), 'utf8');
+  assert.match(showcaseSrc, /SHOWCASE_AUTOPLAY_MS = 3000/, 'exact 3000ms autoplay cadence');
+  assert.match(showcaseSrc, /window\.setInterval\(/, 'uses single managed interval');
+  assert.match(showcaseSrc, /window\.clearInterval\(timerId\)/, 'cleans up timer reliably');
+  assert.match(showcaseSrc, /visibilitychange/, 'pauses on hidden tab and resumes on visible');
+  assert.match(showcaseSrc, /prefers-reduced-motion: reduce/, 'respects prefers-reduced-motion');
 });
 
 test('Best Sellers shows only products flagged is_best_seller and nothing otherwise', async () => {
@@ -35,11 +51,12 @@ test('showcase desktop order puts the lead product in the centre and fans the re
   assert.deepEqual(desktopOrder(1), [1]);
 });
 
-test('hero uses optimized media only, keeps video lazy, and respects reduced motion', () => {
+test('hero uses optimized media only, disables video cleanly via HERO_VIDEO_ENABLED=false, and respects reduced motion', () => {
   const hero = readFileSync(resolve('src/components/HeroIntro.astro'), 'utf8');
   assert.doesNotMatch(hero, /hero-video\.mp4|cloud-home-(primary|secondary)\.png/, 'never references the 96 MB / 18 MB originals');
-  assert.match(hero, /preload="none"/, 'video is not preloaded');
-  assert.match(hero, /fetchpriority="high"/, 'first visible poster is prioritised');
+  assert.match(hero, /HERO_VIDEO_ENABLED/, 'reads centralized HERO_VIDEO_ENABLED flag');
+  assert.match(hero, /preload="none"/, 'video implementation keeps preload="none" when re-enabled');
+  assert.match(hero, /fetchpriority=\{HERO_VIDEO_ENABLED \? 'low' : 'high'\}/, 'static poster prioritized when video is disabled');
   assert.match(hero, /prefers-reduced-motion: reduce/, 'reduced-motion handling present');
   assert.match(hero, /mh-will-play/, 'poster choice decided before first paint');
   for (const f of ['hero-1080.mp4', 'hero-720.mp4', 'hero-start-1920.webp', 'hero-start-960.webp', 'hero-poster-1920.webp',
@@ -63,7 +80,8 @@ test('one shared navbar on every page: the homepage hero renders above the same 
   assert.doesNotMatch(hero, /MarshansNavbar/, 'the hero no longer mounts its own navbar copy');
   assert.match(header, /<MarshansNavbar client:load \/>/);
   assert.match(layout, /<slot name="before-header" \/>\s*\{!hideHeader && <Header \/>\}/, 'hero slot sits directly before the shared header');
-  assert.ok(home.includes('featured-lady-section'), 'homepage Lady Justice section is present');
+  assert.ok(home.includes('<HeroIntro slot="before-header" />'), 'homepage renders HeroIntro above the shared Header');
+  assert.ok(home.includes('<HomeLadyJusticeFeature />'), 'homepage Lady Justice feature section is present');
   assert.doesNotMatch(home, /hideHeader/, 'the homepage uses the shared header');
 });
 
@@ -119,21 +137,24 @@ test('hero seal after hand-off: hidden + inert without layout change, passive sc
   assert.match(hero, /if \(!returning\) sessionStorage\.removeItem\('mh-hero-sealed'\)/, 'fresh load / refresh restarts the hero');
 });
 
-test('homepage navbar: pill structure in refined neutral tones (no green)', () => {
+test('homepage navbar: unified Liquid Glass desktop capsule structure in refined tones (no green)', () => {
   const nav = readFileSync(resolve('src/components/react/MarshansNavbar.tsx'), 'utf8');
-  const pill = nav.slice(nav.indexOf('PILL NAVBAR (every page)'), nav.indexOf('`}</style>'));
+  const pill = nav.slice(nav.indexOf('PILL NAVBAR'), nav.indexOf('`}</style>'));
   assert.ok(pill.length > 500, 'pill block found');
-  assert.match(pill, /\.navbar--pill \.nav-links-list \{[^}]*border-radius: 999px;[^}]*background: var\(--surface\);/, 'links sit in one rounded pill');
-  assert.match(pill, /\.navbar--pill \.header-user-btn,\s*\.navbar--pill \.user-avatar-btn \{[^}]*border-radius: 999px;/, 'sign-in keeps its pill shape');
-  assert.match(pill, /\.navbar--pill \.navbar-container \{[^}]*background: transparent;/, 'no outer bar');
+  assert.match(pill, /\.navbar--pill \.navbar-container \{[^}]*border-radius: 9999px;[^}]*backdrop-filter: blur/, 'desktop renders one unified Liquid Glass capsule');
+  assert.match(pill, /\.navbar--pill \.nav-links-list \{[^}]*background: transparent;/, 'nav links sit directly inside the unified capsule without a separate floating pill');
+  assert.match(pill, /\.navbar--pill \.navbar-divider/, 'subtle vertical separator separates logo from navigation');
+  assert.match(pill, /\.navbar--pill \.header-user-btn,\s*\.navbar--pill \.user-avatar-btn \{[^}]*border-radius: 9999px;/, 'sign-in keeps its pill shape');
+  assert.match(pill, /@supports not \(\(backdrop-filter:/, 'graceful fallback when backdrop-filter is unsupported');
   assert.doesNotMatch(pill, /#2b5e3c|#3c7a4d|#5b9466|#2f6b45|rgba\((24, 58, 35|31, 61, 43|36, 84, 53)/i, 'no green');
+  assert.match(nav, /getDesktopNavItems\(\)/, 'desktop navbar loads SHOP, LUMO, DARSHANAM, CUSTOM');
 });
 
 test('navbar: sticky wrapper with universal matte frosted-glass appearance', () => {
   const hero = readFileSync(resolve('src/components/HeroIntro.astro'), 'utf8');
   const header = readFileSync(resolve('src/components/Header.astro'), 'utf8');
   const nav = readFileSync(resolve('src/components/react/MarshansNavbar.tsx'), 'utf8');
-  const pill = nav.slice(nav.indexOf('PILL NAVBAR (every page)'), nav.indexOf('`}</style>'));
+  const pill = nav.slice(nav.indexOf('PILL NAVBAR'), nav.indexOf('`}</style>'));
   const wrapper = header.match(/\.site-header-sticky \{([^}]*)\}/)[1];
   assert.match(wrapper, /position: sticky;/);
   assert.match(wrapper, /top: 0;/);

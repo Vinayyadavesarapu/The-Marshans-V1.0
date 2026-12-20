@@ -91,6 +91,13 @@ export default function AccountDashboard() {
           <span className="nav-card-arrow">View Orders →</span>
         </a>
 
+        <a href="/custom-3d" className="account-nav-card">
+          <div className="nav-card-icon">📐</div>
+          <h3>Custom 3D Printing</h3>
+          <p>Submit custom STL/3MF files, calculate weight estimates, and start print jobs.</p>
+          <span className="nav-card-arrow">Launch Studio →</span>
+        </a>
+
         <a href="/account/profile" className="account-nav-card">
           <div className="nav-card-icon">📍</div>
           <h3>Saved Addresses</h3>
@@ -109,7 +116,10 @@ export default function AccountDashboard() {
         {orders.length === 0 ? (
           <div className="orders-empty-card">
             <p>You haven't placed any orders yet.</p>
-            <a href="/product/lady-justice/" className="btn btn-primary btn-sm">Explore Lady Justice</a>
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
+              <a href="/shop" className="btn btn-primary btn-sm">Explore Shop</a>
+              <a href="/product/lady-justice/" className="btn btn-outline btn-sm">Explore Lady Justice</a>
+            </div>
           </div>
         ) : (
           <div className="orders-table-compact">

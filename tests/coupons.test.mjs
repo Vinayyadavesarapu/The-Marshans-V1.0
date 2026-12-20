@@ -202,7 +202,7 @@ test('9. Commercial rule: coupon discounts never reduce gross merchandise subtot
 
   const policy = {
     storeId: 2,
-    standardFee: 50,
+    standardFee: 80,
     freeShippingEnabled: false,
     freeShippingThreshold: 0,
     source: 'api'
@@ -223,10 +223,10 @@ test('9. Commercial rule: coupon discounts never reduce gross merchandise subtot
 
   // Authoritative shipping calculation receives gross subtotal (subtotal before coupon)
   const shippingCalc = calculateShipping(subtotal, policy);
-  assert.strictEqual(shippingCalc.shipping, 50, 'Store 2 standard air delivery is ₹50');
+  assert.strictEqual(shippingCalc.shipping, 80, 'Store 2 shipping is ₹80');
   assert.strictEqual(shippingCalc.subtotal, 55000, 'Gross subtotal is preserved');
 
   const netMerchandise = subtotal - discount;
   const finalPayable = netMerchandise + shippingCalc.shipping;
-  assert.strictEqual(finalPayable, 54451, 'Payable is 55000 - 599 + 50 = 54451');
+  assert.strictEqual(finalPayable, 54481, 'Payable is 55000 - 599 + 80 = 54481');
 });

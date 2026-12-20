@@ -80,26 +80,28 @@ export default function CollectionSort({
 
         .collection-sort-select {
           width: 100%;
-          height: 42px;
+          height: 44px;
           padding: 0 34px 0 14px;
           font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
           font-size: 13.5px;
           font-weight: 600;
-          color: #18181b;
-          background: #ffffff;
-          border: 1px solid #e4e4e7;
-          border-radius: 8px;
+          color: var(--mh-forest-deep);
+          background: var(--skeu-light-bg);
+          border: 1px solid var(--neo-border);
+          box-shadow: var(--neo-shadow-sm);
+          border-radius: 14px;
           outline: none;
           appearance: none;
           -webkit-appearance: none;
           cursor: pointer;
-          transition: border-color 0.15s ease, box-shadow 0.15s ease;
+          transition: border-color 0.18s ease, box-shadow 0.18s ease;
           box-sizing: border-box;
         }
 
         .collection-sort-select:focus {
-          border-color: #09090b;
-          box-shadow: 0 0 0 2px rgba(9, 9, 11, 0.08);
+          background: #ffffff;
+          border-color: var(--mh-forest-emerald);
+          box-shadow: 0 0 0 3px rgba(47, 107, 69, 0.16), var(--neo-shadow-sm);
         }
 
         .sort-chevron {

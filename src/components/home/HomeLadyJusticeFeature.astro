@@ -12,7 +12,7 @@
  */
 ---
 
-<section class="home-lady-feature" aria-labelledby="lady-justice-feature-title">
+<section class="home-lady-feature mh-reveal" aria-labelledby="lady-justice-feature-title">
   <div class="lady-feature-container">
     <div class="lady-feature-card">
       <!-- LEFT: Product Artwork -->
@@ -37,6 +37,15 @@
         <span class="lady-feature-eyebrow">NEW FROM CUSTOM FORGE</span>
         <h2 id="lady-justice-feature-title" class="lady-feature-title">LADY JUSTICE</h2>
         <p class="lady-feature-desc">A symbol of truth, fairness and justice.</p>
+        <div class="lady-pricing-summary" aria-label="Available sizes">
+          <span class="summary-edition-tag">6 inches</span>
+          <span class="summary-sep">•</span>
+          <span class="summary-edition-tag">1 ft</span>
+          <span class="summary-sep">•</span>
+          <span class="summary-edition-tag">1.5 ft</span>
+          <span class="summary-sep">•</span>
+          <span class="summary-edition-tag">2 ft</span>
+        </div>
       </div>
 
       <!-- RIGHT: Action -->
@@ -50,6 +59,9 @@
           <svg class="lady-feature-arrow" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path d="M3.333 8h9.334M8.667 4l4 4-4 4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
+        </a>
+        <a href="/custom-3d/" class="lady-feature-studio-link">
+          Custom 3D Studio →
         </a>
       </div>
     </div>
@@ -79,14 +91,34 @@
     align-items: center;
     gap: clamp(1.5rem, 3vw, 3rem);
     height: 190px;
-    background: #faf7f2;
-    border: 1px solid rgba(20, 37, 26, 0.08);
-    border-radius: 16px;
+    background: linear-gradient(155deg, rgba(23, 24, 32, 0.96) 0%, rgba(32, 34, 46, 0.92) 100%);
+    backdrop-filter: blur(16px) saturate(155%);
+    -webkit-backdrop-filter: blur(16px) saturate(155%);
+    border: 1px solid rgba(185, 168, 245, 0.24);
+    border-radius: 24px;
     padding: 0 clamp(1.5rem, 3vw, 2.75rem);
-    box-shadow: 0 4px 16px rgba(20, 37, 26, 0.03);
+    box-shadow:
+      0 22px 46px -14px rgba(23, 24, 32, 0.42),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12);
     box-sizing: border-box;
     position: relative;
     overflow: hidden;
+  }
+
+  .lady-feature-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(38% 95% at 10% 50%, rgba(185, 168, 245, 0.16), transparent 72%),
+      radial-gradient(40% 80% at 88% 20%, rgba(89, 70, 210, 0.22), transparent 70%);
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .lady-feature-card {
+      background: #171820;
+    }
   }
 
   /* -------------------------------------------------------------------------
@@ -142,13 +174,18 @@
   }
 
   .lady-feature-eyebrow {
-    font-size: 11px;
-    font-weight: 750;
+    display: inline-block;
+    width: fit-content;
+    font-size: 10px;
+    font-weight: 800;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: #705e4d;
-    margin-bottom: 4px;
-    line-height: 1.2;
+    color: #171820;
+    background: #C8E66B;
+    padding: 3px 10px;
+    border-radius: 9999px;
+    margin-bottom: 6px;
+    line-height: 1.25;
   }
 
   .lady-feature-title {
@@ -157,7 +194,7 @@
     font-weight: 850;
     letter-spacing: -0.02em;
     line-height: 1.15;
-    color: #14251a;
+    color: #FFFFFF;
     text-transform: uppercase;
   }
 
@@ -166,7 +203,33 @@
     font-size: clamp(13px, 1.1vw, 15px);
     font-weight: 500;
     line-height: 1.45;
-    color: #4b584f;
+    color: rgba(244, 240, 232, 0.84);
+  }
+
+  .lady-pricing-summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+
+  .summary-edition-tag {
+    font-size: 11px;
+    font-weight: 700;
+    color: #F4F0E8;
+    background: rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    border: 1px solid rgba(185, 168, 245, 0.24);
+    border-radius: 9999px;
+    padding: 3px 10px;
+    letter-spacing: 0.02em;
+  }
+
+  .summary-sep {
+    font-size: 11px;
+    color: rgba(244, 240, 232, 0.45);
   }
 
   /* -------------------------------------------------------------------------
@@ -174,8 +237,32 @@
      ------------------------------------------------------------------------- */
   .lady-feature-action {
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
     flex-shrink: 0;
+    position: relative;
+    z-index: 1;
+  }
+
+  .lady-feature-studio-link {
+    font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #B9A8F5;
+    text-decoration: none;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(185, 168, 245, 0.26);
+    transition: background 0.18s ease, color 0.18s ease;
+  }
+
+  .lady-feature-studio-link:hover {
+    background: rgba(185, 168, 245, 0.2);
+    color: #FFFFFF;
   }
 
   .lady-feature-btn {
@@ -185,16 +272,16 @@
     gap: 8px;
     padding: 11px 24px;
     border-radius: 9999px;
-    background: #14251a;
-    color: #f6eee4;
+    background: linear-gradient(180deg, #6452DC 0%, #5946D2 100%);
+    color: #FFFFFF;
     font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
     font-size: 12px;
     font-weight: 800;
     letter-spacing: 0.12em;
     text-transform: uppercase;
     text-decoration: none;
-    border: 1px solid #14251a;
-    box-shadow: 0 3px 10px rgba(20, 37, 26, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    box-shadow: 0 10px 24px -6px rgba(89, 70, 210, 0.55);
     cursor: pointer;
     white-space: nowrap;
     transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
@@ -203,15 +290,14 @@
   }
 
   .lady-feature-btn:hover {
-    background: #233e2d;
-    border-color: #233e2d;
+    background: #4835BF;
     transform: translateY(-1px);
-    box-shadow: 0 6px 16px rgba(20, 37, 26, 0.2);
-    color: #ffffff;
+    box-shadow: 0 14px 28px -6px rgba(89, 70, 210, 0.65);
+    color: #FFFFFF;
   }
 
   .lady-feature-btn:focus-visible {
-    outline: 2px solid #2f6b45;
+    outline: 2px solid #C8E66B;
     outline-offset: 2px;
   }
 

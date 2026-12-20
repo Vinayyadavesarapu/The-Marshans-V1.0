@@ -355,9 +355,11 @@ test('8. Weight Information & Homepage Price Removal Verification', () => {
   assert.doesNotMatch(homeSrc, /editions-grid/, 'Homepage must not contain editions-grid');
   assert.doesNotMatch(homeSrc, /edition-card/, 'Homepage must not contain edition-card');
 
-  // Homepage labels: 6 inches, 1 ft, 1.5 ft, 2 ft
-  assert.match(homeSrc, /<span class="summary-edition-tag">6 inches<\/span>/, 'Homepage must have 6 inches label');
-  assert.match(homeSrc, /<span class="summary-edition-tag">1 ft<\/span>/, 'Homepage must have 1 ft label');
-  assert.match(homeSrc, /<span class="summary-edition-tag">1\.5 ft<\/span>/, 'Homepage must have 1.5 ft label');
-  assert.match(homeSrc, /<span class="summary-edition-tag">2 ft<\/span>/, 'Homepage must have 2 ft label');
+  // Homepage labels: 6 inches, 1 ft, 1.5 ft, 2 ft in Lady Justice homepage feature
+  const featurePath = resolve('src/components/home/HomeLadyJusticeFeature.astro');
+  const featureSrc = readFileSync(featurePath, 'utf8');
+  assert.match(featureSrc, /<span class="summary-edition-tag">6 inches<\/span>/, 'Homepage feature must have 6 inches label');
+  assert.match(featureSrc, /<span class="summary-edition-tag">1 ft<\/span>/, 'Homepage feature must have 1 ft label');
+  assert.match(featureSrc, /<span class="summary-edition-tag">1\.5 ft<\/span>/, 'Homepage feature must have 1.5 ft label');
+  assert.match(featureSrc, /<span class="summary-edition-tag">2 ft<\/span>/, 'Homepage feature must have 2 ft label');
 });

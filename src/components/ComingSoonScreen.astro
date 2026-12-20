@@ -1,0 +1,413 @@
+---
+/**
+ * THE MARSHANS — Site-Wide Coming Soon Experience
+ *
+ * Reuses the authentic THE MARSHANS Coming Soon atelier visual (/assets/home/samplehome/hero.png)
+ * and official protected brand logo (/assets/brand/the-marshans-logo.png) when LAUNCH_MODE === 'COMING_SOON'.
+ * Exposes zero storefront, product, cart, checkout, search, or account routes.
+ */
+---
+
+<div class="cs-root">
+  <header class="cs-brand-bar">
+    <div class="cs-brand-pill" aria-label="THE MARSHANS">
+      <img
+        src="/assets/brand/the-marshans-logo.png"
+        alt="THE MARSHANS"
+        class="cs-brand-logo"
+        width="180"
+        height="34"
+        decoding="async"
+      />
+    </div>
+    <span class="cs-status-chip">
+      <span class="cs-status-dot" aria-hidden="true"></span>
+      <span>ATELIER LAUNCHING SOON</span>
+    </span>
+  </header>
+
+  <main class="cs-stage" id="coming-soon-stage">
+    <div class="cs-media" aria-hidden="true">
+      <img
+        src="/assets/home/samplehome/hero.png"
+        alt="Miniature craftsmen and architectural wooden construction on drafting desk"
+        class="cs-bg-img"
+        width="2752"
+        height="1536"
+        fetchpriority="high"
+        loading="eager"
+        decoding="async"
+      />
+      <div class="cs-scrim"></div>
+    </div>
+
+    <div class="cs-content-wrap">
+      <section class="cs-card" aria-labelledby="cs-heading">
+        <div class="cs-eyebrow-pill">
+          <span class="cs-live-dot" aria-hidden="true"></span>
+          <span class="cs-eyebrow">SOMETHING NEW IS TAKING SHAPE</span>
+        </div>
+
+        <h1 id="cs-heading" class="cs-title">COMING SOON.</h1>
+        <p class="cs-subtitle">Building What&apos;s Next.</p>
+
+        <p class="cs-desc">
+          New ideas. New possibilities. New innovations. Something extraordinary is taking shape at THE MARSHANS.
+        </p>
+
+        <div class="cs-divider" aria-hidden="true"></div>
+
+        <div class="cs-meta-row">
+          <a href="mailto:official@themarshans.shop" class="cs-contact-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="4" width="20" height="16" rx="2" />
+              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+            </svg>
+            <span>official@themarshans.shop</span>
+          </a>
+          <span class="cs-tagline">MADE TO BE DISCOVERED</span>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="cs-footer">
+    <p class="cs-footer-copy">&copy; 2026 THE MARSHANS &middot; Precision 3D Printing Atelier</p>
+  </footer>
+</div>
+
+<style>
+  .cs-root {
+    min-height: 100vh;
+    min-height: 100svh;
+    width: 100%;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background: #F4F0E8;
+    color: #171820;
+    overflow-x: hidden;
+    font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
+  }
+
+  .cs-brand-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 18px clamp(16px, 3vw, 40px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+
+  .cs-brand-pill,
+  .cs-status-chip {
+    pointer-events: auto;
+  }
+
+  .cs-brand-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 44px;
+    padding: 0 16px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(16px) saturate(145%);
+    -webkit-backdrop-filter: blur(16px) saturate(145%);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 8px 24px -8px rgba(23, 24, 32, 0.14);
+  }
+
+  .cs-brand-logo {
+    height: 22px;
+    width: auto;
+    max-width: none;
+    object-fit: contain;
+    mix-blend-mode: multiply;
+    display: block;
+  }
+
+  .cs-status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 9999px;
+    background: rgba(23, 24, 32, 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    box-shadow: 0 8px 20px -6px rgba(23, 24, 32, 0.28);
+  }
+
+  .cs-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #C8E66B;
+    box-shadow: 0 0 8px rgba(200, 230, 107, 0.75);
+    animation: csPulse 2.4s ease-in-out infinite;
+  }
+
+  .cs-stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    padding: 96px clamp(16px, 4vw, 48px) 48px;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+
+  .cs-media {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+  }
+
+  .cs-bg-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 46%;
+    display: block;
+    transition: transform 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .cs-stage:hover .cs-bg-img {
+    transform: scale(1.02);
+  }
+
+  .cs-scrim {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      circle at 24% 50%,
+      rgba(244, 240, 232, 0.92) 0%,
+      rgba(244, 240, 232, 0.74) 36%,
+      rgba(244, 240, 232, 0.26) 70%,
+      rgba(23, 24, 32, 0.14) 100%
+    );
+    pointer-events: none;
+  }
+
+  .cs-content-wrap {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 1220px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+  }
+
+  .cs-card {
+    max-width: 540px;
+    width: 100%;
+    padding: clamp(1.75rem, 3.6vw, 2.85rem);
+    background: rgba(250, 247, 242, 0.8);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0) 50%);
+    backdrop-filter: blur(20px) saturate(145%);
+    -webkit-backdrop-filter: blur(20px) saturate(145%);
+    border: 1px solid rgba(255, 255, 255, 0.78);
+    border-radius: 26px;
+    box-shadow:
+      0 22px 50px -14px rgba(23, 24, 32, 0.2),
+      inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .cs-card,
+    .cs-brand-pill {
+      background: #FAF7F2;
+    }
+  }
+
+  .cs-eyebrow-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #171820;
+    color: #FFFFFF;
+    padding: 6px 14px;
+    border-radius: 9999px;
+    margin-bottom: 1.1rem;
+  }
+
+  .cs-live-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #C8E66B;
+  }
+
+  .cs-eyebrow {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .cs-title {
+    font-family: var(--font-display, 'Bebas Neue', Impact, sans-serif);
+    font-size: clamp(54px, 6.8vw, 86px);
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    line-height: 0.92;
+    color: #171820;
+    margin: 0 0 0.45rem;
+  }
+
+  .cs-subtitle {
+    font-size: clamp(21px, 2.3vw, 29px);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+    color: #5946D2;
+    margin: 0 0 1rem;
+  }
+
+  .cs-desc {
+    font-size: clamp(14.5px, 1.3vw, 16px);
+    line-height: 1.65;
+    color: #3f4150;
+    margin: 0;
+    max-width: 44ch;
+  }
+
+  .cs-divider {
+    height: 1px;
+    width: 100%;
+    background: rgba(23, 24, 32, 0.1);
+    margin: 1.5rem 0 1.25rem;
+  }
+
+  .cs-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .cs-contact-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 9999px;
+    background: #5946D2;
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow: 0 8px 20px -6px rgba(89, 70, 210, 0.48);
+    transition: transform 0.16s ease, background-color 0.18s ease;
+  }
+
+  .cs-contact-btn:hover {
+    background: #4835BF;
+    transform: translateY(-1px);
+  }
+
+  .cs-tagline {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #545666;
+  }
+
+  .cs-footer {
+    position: relative;
+    z-index: 3;
+    background: #171820;
+    color: rgba(244, 240, 232, 0.78);
+    padding: 16px clamp(16px, 4vw, 48px);
+    text-align: center;
+  }
+
+  .cs-footer-copy {
+    margin: 0;
+    color: rgba(244, 240, 232, 0.84);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
+  @keyframes csPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.55; transform: scale(0.85); }
+  }
+
+  @media (max-width: 768px) {
+    .cs-brand-bar {
+      position: relative;
+      background: rgba(244, 240, 232, 0.92);
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(216, 209, 198, 0.7);
+    }
+
+    .cs-brand-pill {
+      height: 38px;
+      padding: 0 12px;
+    }
+
+    .cs-brand-logo {
+      height: 19px;
+    }
+
+    .cs-status-chip {
+      height: 30px;
+      padding: 0 10px;
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+    }
+
+    .cs-stage {
+      padding: 20px 16px 24px;
+      align-items: flex-end;
+    }
+
+    .cs-scrim {
+      background: linear-gradient(
+        180deg,
+        rgba(244, 240, 232, 0.12) 0%,
+        rgba(244, 240, 232, 0.65) 45%,
+        rgba(244, 240, 232, 0.94) 100%
+      );
+    }
+
+    .cs-card {
+      padding: 1.5rem;
+      border-radius: 22px;
+      background: rgba(250, 247, 242, 0.88);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cs-status-dot {
+      animation: none;
+    }
+    .cs-bg-img,
+    .cs-contact-btn {
+      transition: none;
+    }
+  }
+</style>

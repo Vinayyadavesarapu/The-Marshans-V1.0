@@ -6,7 +6,7 @@ const logoHref = getLogoHref();
 const isLaunch = isCustomForgeOnly();
 ---
 
-<footer class="site-footer">
+<footer class:list={['site-footer', { 'site-footer--launch': isLaunch }]}>
   <div class="container footer-main">
     <div class="footer-grid">
       <!-- Column 1: Brand & Philosophy -->
@@ -20,6 +20,27 @@ const isLaunch = isCustomForgeOnly();
         <p class="footer-bio">
           Precision 3D printed artifacts, luminous ambient sculptures, intricate dioramas, and functional engineering designed for modern desks and sacred spaces.
         </p>
+
+        {!isLaunch && (
+          <div class="footer-glass-controls" aria-label="Direct studio channels">
+            <a href="mailto:official@themarshans.shop" class="footer-glass-pill">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+              </svg>
+              <span>official@themarshans.shop</span>
+            </a>
+            <a href="/custom-3d/" class="footer-glass-pill">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m21 16-9 5-9-5V8l9-5 9 5z" />
+                <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+                <line x1="12" y1="22.08" x2="12" y2="12" />
+              </svg>
+              <span>Custom 3D Studio</span>
+            </a>
+          </div>
+        )}
+
         <div class="chipakk-cross-badge">
           <span class="chipakk-note">An independent brand under</span>
           <a href={siteConfig.chipakkStore.href} target="_blank" rel="noopener noreferrer" class="chipakk-link">
@@ -33,9 +54,9 @@ const isLaunch = isCustomForgeOnly();
         </div>
       </div>
 
-      <!-- Column 2: Signature Pieces / Launch Editions -->
+      <!-- Column 2: Explore (Streamlined 3-section storefront navigation) -->
       <div class="footer-col">
-        <h4 class="footer-col-title">{isLaunch ? 'Signature Pieces' : 'The Universes'}</h4>
+        <h4 class="footer-col-title">{isLaunch ? 'Signature Pieces' : 'Explore'}</h4>
         <ul class="footer-links">
           {isLaunch ? (
             <>
@@ -45,10 +66,8 @@ const isLaunch = isCustomForgeOnly();
             </>
           ) : (
             <>
+              <li><a href="/shop">Shop All Artifacts</a></li>
               <li><a href="/categories/lumo">LUMO (Ambient Lamps)</a></li>
-              <li><a href="/categories/fandom-tribe">Fandom Tribe (Collectibles)</a></li>
-              <li><a href="/categories/minitales">Mini Tales (Dioramas)</a></li>
-              <li><a href="/categories/utility-co">Utility Co. (Desk Gear)</a></li>
               <li><a href="/categories/darshanam">Darshanam (Temples & Heritage)</a></li>
               <li><a href="/product/lady-justice/" class="footer-highlight-link">Lady Justice Statue</a></li>
             </>
@@ -65,6 +84,7 @@ const isLaunch = isCustomForgeOnly();
           <li><a href="/account">My Account</a></li>
           <li><a href="/terms-and-conditions">Terms & Conditions</a></li>
           <li><a href="/refund-policy">Refund & Cancellation</a></li>
+          <li><a href="/privacy-policy/">Privacy Policy</a></li>
         </ul>
       </div>
 
@@ -105,6 +125,8 @@ const isLaunch = isCustomForgeOnly();
           <a href="/terms-and-conditions">Terms & Conditions</a>
           <span class="legal-dot">•</span>
           <a href="/refund-policy">Refund Policy</a>
+          <span class="legal-dot">•</span>
+          <a href="/privacy-policy/">Privacy Policy</a>
         </span>
       </div>
       <div class="footer-bottom-payment">
@@ -120,10 +142,14 @@ const isLaunch = isCustomForgeOnly();
 
 <style>
   .site-footer {
-    background-color: #fafafa;
-    border-top: 1px solid rgba(0, 0, 0, 0.08);
-    color: #18181b;
+    background:
+      radial-gradient(54% 70% at 88% 10%, rgba(89, 70, 210, 0.16), transparent 72%),
+      radial-gradient(48% 65% at 10% 88%, rgba(185, 168, 245, 0.08), transparent 72%),
+      #171820;
+    border-top: 1px solid rgba(185, 168, 245, 0.2);
+    color: #F4F0E8;
     margin-top: auto;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   }
 
   .footer-main {
@@ -142,14 +168,31 @@ const isLaunch = isCustomForgeOnly();
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-bottom: 16px;
+    margin-bottom: 18px;
     flex-wrap: wrap;
   }
 
+  /* Soft White protective surface keeps the untouched logo crisp and contrast-safe on Ink Black */
+  .footer-brand-anchor {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 14px;
+    border-radius: 12px;
+    background: #FFFFFF;
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.42);
+    transition: transform 0.18s ease;
+  }
+
+  .footer-brand-anchor:hover {
+    transform: translateY(-1px);
+  }
+
   .footer-logo-img {
-    height: 30px;
+    height: 26px;
     width: auto;
-    max-width: 150px;
+    max-width: 144px;
     object-fit: contain;
     display: block;
     image-rendering: -webkit-optimize-contrast;
@@ -159,33 +202,68 @@ const isLaunch = isCustomForgeOnly();
     font-size: 9px;
     font-weight: 800;
     letter-spacing: 0.15em;
-    background: #e4e4e7;
-    color: #3f3f46;
-    padding: 3px 8px;
-    border-radius: 4px;
+    background: rgba(185, 168, 245, 0.14);
+    border: 1px solid rgba(185, 168, 245, 0.28);
+    color: #B9A8F5;
+    padding: 5px 11px;
+    border-radius: 9999px;
   }
 
   .footer-bio {
     font-size: 14px;
     line-height: 1.6;
-    color: #71717a;
+    color: rgba(244, 240, 232, 0.78);
     max-width: 420px;
-    margin-bottom: 24px;
+    margin-bottom: 18px;
+  }
+
+  .footer-glass-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .footer-glass-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 13px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    color: #F4F0E8;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+  }
+
+  .footer-glass-pill:hover {
+    background: rgba(89, 70, 210, 0.28);
+    border-color: rgba(185, 168, 245, 0.45);
+    color: #FFFFFF;
+    transform: translateY(-1px);
   }
 
   .chipakk-cross-badge {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: #ffffff;
-    border: 1px solid rgba(0, 0, 0, 0.1);
-    padding: 6px 12px;
-    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.07);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    padding: 7px 13px;
+    border-radius: 9999px;
   }
 
   .chipakk-note {
     font-size: 11px;
-    color: #71717a;
+    color: rgba(244, 240, 232, 0.7);
   }
 
   .chipakk-link {
@@ -195,7 +273,7 @@ const isLaunch = isCustomForgeOnly();
     font-size: 11px;
     font-weight: 800;
     letter-spacing: 0.08em;
-    color: #e11d48;
+    color: #C8E66B;
   }
 
   .chipakk-link:hover {
@@ -206,7 +284,7 @@ const isLaunch = isCustomForgeOnly();
     font-family: var(--font-display, Impact, sans-serif);
     font-size: 20px;
     letter-spacing: 0.06em;
-    color: #18181b;
+    color: #FFFFFF;
     margin-bottom: 20px;
   }
 
@@ -221,17 +299,21 @@ const isLaunch = isCustomForgeOnly();
 
   .footer-links a {
     font-size: 14px;
-    color: #52525b;
+    color: rgba(244, 240, 232, 0.76);
     transition: color 0.15s ease;
   }
 
   .footer-links a:hover {
-    color: #09090b;
+    color: #FFFFFF;
   }
 
   .footer-highlight-link {
-    color: #e11d48 !important;
+    color: #B9A8F5 !important;
     font-weight: 700;
+  }
+
+  .footer-highlight-link:hover {
+    color: #FFFFFF !important;
   }
 
   .trust-list {
@@ -252,26 +334,26 @@ const isLaunch = isCustomForgeOnly();
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 18px;
-    height: 18px;
-    background: #e4e4e7;
+    width: 22px;
+    height: 22px;
+    background: #C8E66B;
     border-radius: 50%;
     font-size: 11px;
     font-weight: 800;
-    color: #18181b;
+    color: #171820;
     flex-shrink: 0;
-    margin-top: 2px;
+    margin-top: 1px;
   }
 
   .trust-item strong {
     display: block;
-    color: #18181b;
+    color: #FFFFFF;
     font-size: 13px;
   }
 
   .trust-item p {
     margin: 2px 0 0 0;
-    color: #71717a;
+    color: rgba(244, 240, 232, 0.7);
     font-size: 12px;
   }
 
@@ -282,12 +364,12 @@ const isLaunch = isCustomForgeOnly();
     flex-wrap: wrap;
     gap: 20px;
     padding-top: 24px;
-    border-top: 1px solid rgba(0, 0, 0, 0.08);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
   }
 
   .footer-bottom-copy {
     font-size: 12px;
-    color: #a1a1aa;
+    color: rgba(244, 240, 232, 0.7);
     display: flex;
     align-items: center;
     gap: 12px;
@@ -301,34 +383,35 @@ const isLaunch = isCustomForgeOnly();
   }
 
   .footer-bottom-legal a {
-    color: #71717a;
+    color: rgba(244, 240, 232, 0.8);
     transition: color 0.15s ease;
   }
 
   .footer-bottom-legal a:hover {
-    color: #18181b;
+    color: #FFFFFF;
     text-decoration: underline;
   }
 
   .legal-dot {
-    color: #d4d4d8;
+    color: rgba(244, 240, 232, 0.45);
   }
 
   .footer-bottom-payment {
     display: flex;
     align-items: center;
     gap: 8px;
+    flex-wrap: wrap;
   }
 
   .payment-badge {
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.05em;
-    padding: 3px 8px;
-    border-radius: 4px;
-    background: #ffffff;
-    border: 1px solid rgba(0, 0, 0, 0.1);
-    color: #52525b;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #F4F0E8;
   }
 
   @media (max-width: 1024px) {
@@ -348,5 +431,116 @@ const isLaunch = isCustomForgeOnly();
       flex-direction: column;
       align-items: flex-start;
     }
+  }
+
+  /* Preserved live launch footer appearance (https://themarshans.shop/) */
+  .site-footer--launch {
+    background: #fafafa;
+    border-top: 1px solid rgba(0, 0, 0, 0.08);
+    color: #18181b;
+    box-shadow: none;
+  }
+
+  .site-footer--launch .footer-brand-anchor {
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
+
+  .site-footer--launch .footer-logo-img {
+    height: 30px;
+    max-width: 150px;
+  }
+
+  .site-footer--launch .footer-tagline-badge {
+    background: #e4e4e7;
+    border: none;
+    color: #3f3f46;
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+
+  .site-footer--launch .footer-bio {
+    color: #71717a;
+    margin-bottom: 24px;
+  }
+
+  .site-footer--launch .chipakk-cross-badge {
+    background: #ffffff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    padding: 6px 12px;
+    border-radius: 8px;
+  }
+
+  .site-footer--launch .chipakk-note {
+    color: #71717a;
+  }
+
+  .site-footer--launch .chipakk-link {
+    color: #e11d48;
+  }
+
+  .site-footer--launch .footer-col-title {
+    color: #18181b;
+  }
+
+  .site-footer--launch .footer-links a {
+    color: #52525b;
+  }
+
+  .site-footer--launch .footer-links a:hover {
+    color: #09090b;
+  }
+
+  .site-footer--launch .footer-highlight-link {
+    color: #e11d48 !important;
+  }
+
+  .site-footer--launch .trust-badge-icon {
+    width: 18px;
+    height: 18px;
+    background: #e4e4e7;
+    color: #18181b;
+    margin-top: 2px;
+  }
+
+  .site-footer--launch .trust-item strong {
+    color: #18181b;
+  }
+
+  .site-footer--launch .trust-item p {
+    color: #71717a;
+  }
+
+  .site-footer--launch .footer-bottom {
+    border-top: 1px solid rgba(0, 0, 0, 0.08);
+  }
+
+  .site-footer--launch .footer-bottom-copy {
+    color: #a1a1aa;
+  }
+
+  .site-footer--launch .footer-bottom-legal a {
+    color: #71717a;
+  }
+
+  .site-footer--launch .footer-bottom-legal a:hover {
+    color: #18181b;
+  }
+
+  .site-footer--launch .legal-dot {
+    color: #d4d4d8;
+  }
+
+  .site-footer--launch .payment-badge {
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: #ffffff;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    color: #52525b;
   }
 </style>

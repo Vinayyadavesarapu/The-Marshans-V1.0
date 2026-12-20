@@ -1,23 +1,39 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { isCustomForgeOnly } from '../config/launchMode';
+
+const isLaunch = isCustomForgeOnly();
 ---
 
 <Layout
   title="404 — Artifact Not Found | THE MARSHANS"
   description="The requested page could not be located in The Marshans catalog."
+  noindex={isLaunch}
 >
-  <script is:inline>
-    // Seamless client-side routing fallback for dynamically added products
-    (function () {
-      var path = window.location.pathname;
-      if (path.indexOf('/product/') === 0) {
-        var slug = path.replace(/^\/product\/?/, '').split('/')[0];
-        if (slug && slug !== 'index.html' && slug !== '') {
-          window.location.replace('/product?slug=' + encodeURIComponent(slug));
+  {isLaunch ? (
+    <script is:inline>
+      // During launch/coming-soon mode, redirect arbitrary product sub-routes safely to Lady Justice
+      (function () {
+        var path = window.location.pathname;
+        if (path.indexOf('/product/') === 0 && path.indexOf('/product/lady-justice') !== 0) {
+          window.location.replace('/product/lady-justice/');
         }
-      }
-    })();
-  </script>
+      })();
+    </script>
+  ) : (
+    <script is:inline>
+      // Seamless client-side routing fallback for dynamically added products
+      (function () {
+        var path = window.location.pathname;
+        if (path.indexOf('/product/') === 0) {
+          var slug = path.replace(/^\/product\/?/, '').split('/')[0];
+          if (slug && slug !== 'index.html' && slug !== '') {
+            window.location.replace('/product?slug=' + encodeURIComponent(slug));
+          }
+        }
+      })();
+    </script>
+  )}
 
   <div class="not-found-wrapper">
     <div class="container">
@@ -28,8 +44,12 @@ import Layout from '../layouts/Layout.astro';
         The coordinate you are searching for does not exist or has been shifted into the deep universe archives.
       </p>
       <div class="not-found-actions">
-        <a href="/shop" class="btn btn-primary">Browse Full Catalog</a>
-        <a href="/#home-carousel-section" class="btn btn-secondary">Return Home</a>
+        {isLaunch ? (
+          <a href="/product/lady-justice/" class="btn btn-primary">Explore Lady Justice</a>
+        ) : (
+          <a href="/shop" class="btn btn-primary">Browse Full Catalog</a>
+        )}
+        <a href="/" class="btn btn-secondary">Return Home</a>
       </div>
     </div>
   </div>

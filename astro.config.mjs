@@ -26,6 +26,8 @@ function marshansHtaccessIntegration() {
   };
 }
 
+const devApiProxyTarget = process.env.LOCAL_API_PROXY_TARGET || process.env.PUBLIC_API_PROXY_TARGET || 'https://api.chipakk.shop';
+
 // https://astro.build/config
 export default defineConfig({
   site: 'https://themarshans.shop',
@@ -33,7 +35,11 @@ export default defineConfig({
     server: {
       proxy: {
         '/api': {
-          target: 'https://api.chipakk.shop',
+          target: devApiProxyTarget,
+          changeOrigin: true
+        },
+        '/uploads': {
+          target: devApiProxyTarget,
           changeOrigin: true
         }
       }
@@ -44,10 +50,11 @@ export default defineConfig({
     marshansHtaccessIntegration(),
     sitemap({
       filter: (page) => {
-        // Additional launch-mode exclusions: hide inaccessible retail pages from launch sitemap
+        // Launch / Coming Soon mode exclusions: hide inaccessible retail pages from sitemap
         if (isCustomForgeOnly(LAUNCH_MODE)) {
           if (page.includes('/categories/')) return false;
           if (page.includes('/shop')) return false;
+          if (page.includes('/custom-3d')) return false;
           if (page.includes('/product/') && !page.includes('/product/lady-justice')) return false;
         }
 

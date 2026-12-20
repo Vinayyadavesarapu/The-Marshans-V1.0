@@ -49,7 +49,7 @@ test('buildOrderPayload output satisfies the backend contract', async () => {
   const payload = buildOrderPayload(FORM, CART, 'upi');
   assert.equal(backendContractError(payload), null);
   assert.deepEqual(payload.shipping_address, {
-    name: 'A B', phone: '+91 98765 43210', address: '12 Street Road, Flat 4', city: 'Pune', state: 'Maharashtra',
+    name: 'A B', phone: '+91 98765 43210', address: '12 Street Road, Flat 4', address_line1: '12 Street Road', address_line2: 'Flat 4', city: 'Pune', state: 'Maharashtra',
     pincode: '411001', country: 'India', email: 'a@x.com'
   });
 });

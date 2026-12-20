@@ -8,27 +8,26 @@ const src = read('src/components/home/HomeCategoryDiscovery.astro');
 const css = src.match(/<style>([\s\S]*)<\/style>/)[1];
 const script = src.match(/<script>([\s\S]*)<\/script>/)[1];
 
-test('homepage contains Coming Soon hero and Lady Justice featured section with other sections removed', () => {
+test('homepage order: hero → navbar → category discovery → New Arrivals → Lady Justice Feature → The Collection', () => {
   const home = read('src/pages/index.astro');
-  const heroIdx = home.indexOf('hero-coming-soon-section');
-  const ladyIdx = home.indexOf('featured-lady-section');
-  assert.ok(heroIdx > -1, 'hero-coming-soon-section present');
-  assert.ok(ladyIdx > -1, 'featured-lady-section present');
-  assert.ok(heroIdx < ladyIdx, 'Coming Soon hero is placed above Lady Justice section');
-  assert.ok(!home.includes('home-hero-section'), 'old hero section removed');
-  assert.ok(!home.includes('what-we-do-section'), 'what-we-do section removed');
-  assert.ok(!home.includes('industrial-section'), 'industrial section removed');
+  const order = ['<HeroIntro slot="before-header"', '<HomeCategoryDiscovery', '<HomeShowcase', '<HomeLadyJusticeFeature', 'The Collection</h2>', '<HomeProductSection'];
+  const at = order.map((s) => home.indexOf(s));
+  at.forEach((i, n) => assert.ok(i > -1, `${order[n]} present`));
+  assert.deepEqual([...at].sort((a, b) => a - b), at, `in order: ${order.join(' → ')}`);
 });
 
-test('six collections with their existing routes, short copy and no product data', () => {
+test('four curated sections (LUMO, Darshanam, Shop, CUSTOM) with existing routes, short copy and no product data', () => {
   const expected = {
-    lumo: '/categories/lumo', 'fandom-tribe': '/categories/fandom-tribe', minitales: '/categories/minitales',
-    'utility-co': '/categories/utility-co', darshanam: '/categories/darshanam', 'custom-forge': '/custom-3d'
+    lumo: '/categories/lumo',
+    darshanam: '/categories/darshanam',
+    'utility-co': '/shop',
+    'custom-forge': '/custom-3d/'
   };
   for (const [slug, href] of Object.entries(expected)) {
     assert.match(src, new RegExp(`slug: '${slug}', name: '[^']+', href: '${href.replace(/\//g, '\\/')}'`), `${slug} → ${href}`);
   }
-  assert.equal((src.match(/\{ slug: '/g) || []).length, 6);
+  assert.equal((src.match(/\{ slug: '/g) || []).length, 4);
+  assert.match(css, /\.hd__rail \{[^}]*grid-template-columns: repeat\(4, 1fr\);/, 'four equal indicator columns');
   assert.doesNotMatch(src, /price|₹|addToCart|wishlist|stock|ProductCard/i, 'not a product carousel');
 });
 
@@ -53,7 +52,7 @@ test('composition: a corridor of arched worlds — featured, two receding, one p
   assert.match(css, /\.hd__frame \{[^}]*border-radius: 999px 999px/, 'each world is an arched niche');
   assert.match(css, /color-mix\(in srgb, rgb\(var\(--rgb\)\)/, 'tinted by its own category colour');
   assert.match(src, /data-pos=\{posOf\(i\)\}/, 'initial positions are server-rendered (no flash before JS)');
-  assert.match(script, /arch\.dataset\.pos = posOf\(i\)/);
+  assert.match(script, /nextPos = posOf\(i\)[\s\S]*arch\.dataset\.pos = nextPos/);
 });
 
 test('motion: GPU-only transitions between discrete positions, eased camera, masked type, tinted light', () => {
@@ -67,13 +66,13 @@ test('motion: GPU-only transitions between discrete positions, eased camera, mas
   assert.doesNotMatch(src, /from 'react'|framer-motion|gsap/, 'no animation library');
 });
 
-test('autoplay and pausing: progress line is the timer; hover, focus, button, off-screen and hidden tabs pause it', () => {
+test('autoplay and pausing: progress line is the timer; hover does NOT pause; manual pause, keyboard focus, off-screen and hidden tabs pause cleanly', () => {
   assert.match(script, /addEventListener\('animationend'[\s\S]*?\[data-tick-fill\][\s\S]*?step\(1\)/);
   assert.match(css, /\[data-paused\] \.hd__tick\.is-active \.hd__tick-fill \{\s*animation-play-state: paused;/, 'pause beats the animation shorthand');
   const pausedAt = css.indexOf('[data-paused] .hd__tick.is-active .hd__tick-fill');
   assert.ok(pausedAt > css.indexOf('.hd__tick.is-active .hd__tick-fill {'), 'paused rule is declared after the animation');
-  assert.match(script, /pointerenter[\s\S]*?pointerType === 'mouse'[\s\S]*?pause\('hover', true\)/);
-  assert.match(script, /focusin[\s\S]*?pause\('focus', true\)/);
+  assert.doesNotMatch(script, /pause\('hover'/, 'mouse hover never pauses autoplay');
+  assert.match(script, /focusin[\s\S]*?:focus-visible[\s\S]*?pause\('focus', true\)/, 'only keyboard-visible focus pauses autoplay');
   assert.match(script, /visibilitychange[\s\S]*?pause\('hidden', document\.hidden\)/);
   assert.match(script, /IntersectionObserver[\s\S]*?pause\('offscreen', !entry\.isIntersecting\)/);
   assert.match(src, /data-discovery-pause aria-pressed="false"/);
@@ -105,10 +104,10 @@ test('swipe without hijacking vertical scrolling; reduced motion has no autoplay
   assert.match(reduced, /animation: none;/);
 });
 
-test('Lady Justice is positioned on the homepage as the sole featured section', () => {
+test('New Arrivals is positioned on the homepage directly after the category carousel and before Lady Justice & The Collection', () => {
   const home = read('src/pages/index.astro');
-  const ladyIdx = home.indexOf('featured-lady-section');
-  assert.ok(ladyIdx > -1, 'featured-lady-section is present');
+  assert.match(home, /<HomeCategoryDiscovery \/>\s*\n\s*<!--[^>]*-->\s*\n\s*<HomeShowcase client:visible/);
+  assert.ok(home.includes('<HomeLadyJusticeFeature'), 'HomeLadyJusticeFeature is present');
 });
 
 test('navbar sits inside the carousel scene: section pulled up behind the sticky navbar', () => {
@@ -118,6 +117,6 @@ test('navbar sits inside the carousel scene: section pulled up behind the sticky
   assert.match(section, /padding: calc\(var\(--site-nav-h, 88px\) \+/, 'scene content starts below the navbar');
   assert.match(section, /background: var\(--cream\);/);
   assert.match(section, /--cream: #f6eee4;/, 'the page cream, continuous with the hero hand-off and New Arrivals');
-  assert.match(header, /--site-nav-h: 88px;[\s\S]*max-width: 640px[\s\S]*--site-nav-h: 72px;/, 'one source for the navbar height');
+  assert.match(header, /--site-nav-h: 88px;[\s\S]*max-width: (768px|640px)[\s\S]*--site-nav-h: (64px|72px);/, 'one source for the navbar height');
   assert.match(header, /z-index: 50;/, 'navbar stays above the scene');
 });

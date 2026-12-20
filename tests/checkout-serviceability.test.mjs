@@ -16,59 +16,80 @@ async function shippingWith(response) {
 
 const backend = (data) => ({ status: 200, body: { success: true, data } });
 
-test('12. serviceable=true (carriers returned) allows checkout', async () => {
-  const { checkPincodeServiceability, evaluateCheckoutServiceability, calls } = await shippingWith(backend({
-    status: 'serviceable', serviceable: true, carriers: [{ carrier_id: 'CR1', carrier_name: 'Carrier One' }]
+test('12. Shiprocket serviceable=true returns approved ₹80 shipping + ₹40 COD when cod_available', async () => {
+  const { fetchShiprocketQuote, calls } = await shippingWith(backend({
+    pincode: '521456',
+    serviceable: true,
+    shipping_fee_paise: 8000,
+    shipping_fee_rupees: 80,
+    cod_available: true,
+    cod_fee_paise: 4000,
+    cod_fee_rupees: 40,
+    rate_source: 'shiprocket'
   }));
-  const res = await checkPincodeServiceability('521456', 'cod');
-  assert.equal(res.status, 'serviceable');
+  const res = await fetchShiprocketQuote({ pincode: '521456', allowCod: true });
+  assert.equal(res.success, true);
   assert.equal(res.serviceable, true);
-  assert.deepEqual(res.carriers, [{ carrier_id: 'CR1', carrier_name: 'Carrier One' }]);
-  assert.deepEqual(JSON.parse(calls[0].body), { pincode: '521456', payment_mode: 'cod' });
+  assert.equal(res.shipping_fee_rupees, 80);
+  assert.equal(res.cod_available, true);
+  assert.equal(res.cod_fee_rupees, 40);
+  assert.equal(JSON.parse(calls[0].body).pincode, '521456');
   assert.equal(calls[0].headers['x-store-id'], '2');
-  assert.equal(evaluateCheckoutServiceability(res, '521456', 'cod').allowed, true);
 });
 
-test('13. serviceable=false (no carriers) blocks checkout with the not-serviceable message', async () => {
-  const { checkPincodeServiceability, evaluateCheckoutServiceability } = await shippingWith(backend({
-    status: 'not_serviceable', serviceable: false, carriers: []
+test('13. Shiprocket serviceable=false blocks checkout safely', async () => {
+  const { fetchShiprocketQuote } = await shippingWith(backend({
+    pincode: '521456',
+    serviceable: false,
+    shipping_fee_paise: 0,
+    shipping_fee_rupees: 0,
+    cod_available: false,
+    cod_fee_paise: 0,
+    cod_fee_rupees: 0
   }));
-  const res = await checkPincodeServiceability('521456', 'prepaid');
-  assert.equal(res.status, 'not_serviceable');
-  const gate = evaluateCheckoutServiceability(res, '521456', 'prepaid');
-  assert.deepEqual(gate, { allowed: false, message: NOT_SERVICEABLE });
+  const res = await fetchShiprocketQuote({ pincode: '521456' });
+  assert.equal(res.serviceable, false);
+  assert.equal(res.cod_available, false);
 });
 
-test('14. unavailable blocks checkout — backend unavailable, request failure, or undocumented shape', async () => {
+test('14. Shiprocket backend failure / HTTP 503 / network error fails safely (never falls back to Velocity)', async () => {
   const responses = [
-    backend({ status: 'unavailable', serviceable: false, carriers: [] }),
-    { status: 401, body: { success: false, error: { message: 'Authorization token missing' } } },
+    { status: 503, body: { success: false, error: UNAVAILABLE } },
     { status: 500, body: null },
-    backend({ serviceable: true }), // legacy/undocumented shape: never trusted as serviceable
-    backend({ status: 'serviceable', serviceable: true, carriers: [] }), // "serviceable" without carriers
     backend(null)
   ];
   for (const response of responses) {
-    const { checkPincodeServiceability, evaluateCheckoutServiceability } = await shippingWith(response);
-    const res = await checkPincodeServiceability('521456', 'prepaid');
-    assert.equal(res.status, 'unavailable', JSON.stringify(response.body));
+    const { fetchShiprocketQuote } = await shippingWith(response);
+    const res = await fetchShiprocketQuote({ pincode: '521456' });
+    assert.equal(res.success, false, JSON.stringify(response.body));
     assert.equal(res.serviceable, false);
-    assert.deepEqual(evaluateCheckoutServiceability(res, '521456', 'prepaid'), { allowed: false, message: UNAVAILABLE });
+    assert.equal(res.cod_available, false);
   }
 
-  // Network exception
   installBrowser();
   globalThis.fetch = async () => { throw new Error('offline'); };
-  const { checkPincodeServiceability } = await loadModule('src/lib/api/shipping.ts');
-  assert.equal((await checkPincodeServiceability('521456')).status, 'unavailable');
+  const { fetchShiprocketQuote } = await loadModule('src/lib/api/shipping.ts');
+  const netErr = await fetchShiprocketQuote({ pincode: '521456' });
+  assert.equal(netErr.success, false);
+  assert.equal(netErr.serviceable, false);
 });
 
-test('14b. missing, in-flight or stale results block checkout', async () => {
-  const { evaluateCheckoutServiceability } = await shippingWith(backend(null));
-  const ok = { status: 'serviceable', serviceable: true, pincode: '521456', paymentMode: 'prepaid', carriers: [{}], message: '' };
-  assert.equal(evaluateCheckoutServiceability(null, '521456', 'prepaid').allowed, false);
-  assert.equal(evaluateCheckoutServiceability(ok, '560001', 'prepaid').allowed, false, 'result for a different PIN');
-  assert.equal(evaluateCheckoutServiceability(ok, '521456', 'cod').allowed, false, 'result for a different payment mode');
+test('14b. Shiprocket cod_available=false cleanly disables COD', async () => {
+  const { fetchShiprocketQuote } = await shippingWith(backend({
+    pincode: '560001',
+    serviceable: true,
+    shipping_fee_paise: 8000,
+    shipping_fee_rupees: 80,
+    cod_available: false,
+    cod_fee_paise: 0,
+    cod_fee_rupees: 0,
+    rate_source: 'shiprocket'
+  }));
+  const res = await fetchShiprocketQuote({ pincode: '560001' });
+  assert.equal(res.serviceable, true);
+  assert.equal(res.shipping_fee_rupees, 80);
+  assert.equal(res.cod_available, false);
+  assert.equal(res.cod_fee_rupees, 0);
 });
 
 test('15. PIN accepts exactly 6 digits', async () => {
@@ -79,22 +100,22 @@ test('15. PIN accepts exactly 6 digits', async () => {
 });
 
 test('16. PIN rejects fewer or more than 6 digits (and is capped on input)', async () => {
-  const { isValidPincode, sanitizePincodeInput, checkPincodeServiceability, evaluateCheckoutServiceability, calls } =
-    await shippingWith(backend({ status: 'serviceable', serviceable: true, carriers: [{}] }));
+  const { isValidPincode, sanitizePincodeInput, fetchShiprocketQuote, calls } =
+    await shippingWith(backend({ serviceable: true }));
   for (const pin of ['52145', '5214567', '52a456', '', '      ']) assert.equal(isValidPincode(pin), false, pin);
   assert.equal(sanitizePincodeInput('52145678'), '521456', 'input is capped at 6 digits');
   assert.equal(sanitizePincodeInput('abc'), '');
-  const res = await checkPincodeServiceability('52145');
-  assert.equal(res.status, 'invalid_pin');
+  const res = await fetchShiprocketQuote({ pincode: '52145' });
+  assert.equal(res.success, false);
+  assert.equal(res.serviceable, false);
   assert.equal(calls.length, 0, 'no request for an invalid PIN');
-  assert.equal(evaluateCheckoutServiceability(res, '52145', 'prepaid').allowed, false);
 
   const checkout = readFileSync(resolve('src/components/react/CheckoutForm.jsx'), 'utf8');
   assert.match(checkout, /sanitizePincodeInput\(e\.target\.value\)/, 'PIN input strips non-digits');
   assert.match(checkout, /maxLength=\{6\}/);
   assert.match(checkout, /inputMode="numeric"/);
   assert.match(checkout, /if \(!isValidPincode\(formData\.postalCode\)\)/, 'submit is gated on a valid 6-digit PIN');
-  assert.doesNotMatch(checkout, /serviceability && serviceability\.serviceable === false/, 'old permissive gate removed');
+  assert.ok(!checkout.includes('Standard Air Delivery'), 'obsolete Standard Air Delivery removed');
 });
 
 test('17. checkout thumbnails resolve /uploads paths to the API host', async () => {

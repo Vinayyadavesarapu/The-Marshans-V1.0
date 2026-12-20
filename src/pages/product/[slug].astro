@@ -106,7 +106,7 @@ const productJsonLd = {
 
 <style is:global>
   .product-page-root {
-    background-color: #ffffff;
+    background: transparent;
     padding-bottom: 96px;
     width: 100%;
     box-sizing: border-box;
@@ -133,35 +133,35 @@ const productJsonLd = {
     font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
     font-size: 12px;
     font-weight: 500;
-    color: #71717a;
+    color: var(--mh-ink-muted, #52525b);
     flex-wrap: wrap;
     letter-spacing: 0.02em;
   }
 
   .breadcrumbs-nav a {
-    color: #71717a;
+    color: var(--mh-ink-muted, #52525b);
     text-decoration: none;
     transition: color 0.15s ease;
   }
 
   .breadcrumbs-nav a:hover {
-    color: #09090b;
+    color: var(--cc-indigo, #5946D2);
   }
 
   .breadcrumb-sep {
-    color: #d4d4d8;
+    color: #a1a1aa;
     font-size: 10px;
   }
 
   .breadcrumb-current {
-    color: #09090b;
-    font-weight: 600;
+    color: var(--cc-ink, #171820);
+    font-weight: 700;
   }
 
   /* Main Product Grid */
   .product-main-container {
     padding-bottom: 64px;
-    border-bottom: 1px solid #f4f4f5;
+    border-bottom: 1px solid rgba(23, 24, 32, 0.1);
   }
 
   /* Companion Artifacts */
@@ -179,7 +179,7 @@ const productJsonLd = {
     font-weight: 800;
     letter-spacing: 0.2em;
     text-transform: uppercase;
-    color: #e11d48;
+    color: var(--cc-indigo, #5946D2);
     display: block;
     margin-bottom: 6px;
   }
@@ -188,7 +188,7 @@ const productJsonLd = {
     font-family: var(--font-display, 'Bebas Neue', Impact, sans-serif);
     font-size: clamp(28px, 3.5vw, 42px);
     letter-spacing: 0.04em;
-    color: #09090b;
+    color: var(--cc-ink, #171820);
     margin: 0;
   }
 

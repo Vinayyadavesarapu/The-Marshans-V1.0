@@ -29,6 +29,21 @@ export function extractErrorMessage(data: any, fallback: string): string {
   return fallback;
 }
 
+export function getGuestSessionId(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    const key = 'marshans_guest_session_id_v1';
+    let sid = window.localStorage?.getItem(key) || '';
+    if (!sid) {
+      sid = `gst_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      window.localStorage?.setItem(key, sid);
+    }
+    return sid;
+  } catch {
+    return '';
+  }
+}
+
 export async function apiClient<T = any>(
   endpoint: string,
   options: RequestInit = {}
@@ -37,10 +52,12 @@ export async function apiClient<T = any>(
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   const url = `${baseUrl}${cleanEndpoint}`;
 
+  const guestSid = getGuestSessionId();
   const headers: Record<string, string> = {
     'Accept': 'application/json',
     'X-Store-ID': String(siteConfig.storeId),
     'X-Store-Code': siteConfig.storeCode,
+    ...(guestSid ? { 'X-Session-ID': guestSid } : {}),
     ...(options.headers as Record<string, string> || {})
   };
 

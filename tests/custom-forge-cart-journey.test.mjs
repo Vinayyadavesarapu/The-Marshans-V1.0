@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { loadModule, installBrowser, installFetch } from './helpers/load.mjs';
 
 test('1. Adding configured Lady Justice product to cart', async () => {
@@ -151,4 +153,152 @@ test('5. Custom Forge order payload contract and Store 2 isolation', async () =>
   });
   assert.equal(valFail.valid, false);
   assert.ok(valFail.errors.name);
+});
+
+test('6. Product page removes quantity selector and confirmation panel in favor of compact toast', async () => {
+  const ljSource = readFileSync(resolve('src/components/react/LadyJusticePurchase.tsx'), 'utf8');
+  const retailSource = readFileSync(resolve('src/components/react/ProductDetailActions.jsx'), 'utf8');
+  const masterSource = readFileSync(resolve('src/components/react/ProductMasterView.tsx'), 'utf8');
+
+  // Must not render quantity selector on product pages
+  assert.equal(ljSource.includes('qty-picker-wrap'), false);
+  assert.equal(retailSource.includes('quantity-counter-box'), false);
+  assert.equal(masterSource.includes('stepper-box'), false);
+
+  // Must not render the old large green confirmation banner
+  assert.equal(ljSource.includes('add-cart-toast-banner'), false);
+
+  // Must render the compact accessible CartToast with "Added to your bag"
+  assert.ok(ljSource.includes('message="Added to your bag"'));
+  assert.ok(retailSource.includes('message="Added to your bag"'));
+  assert.ok(masterSource.includes('message="Added to your bag"'));
+});
+
+test('7. Identical items merge cleanly in bag without creating duplicate lines', async () => {
+  installBrowser({ user: null });
+  installFetch(async () => ({ status: 200, body: { success: false, error: 'Guest session uses local storage fallback' } }));
+  const { addCustomForgeToCart, addToCart, getLocalCart, updateCartQuantity, removeFromCart, clearCart, getCartSummary } =
+    await loadModule('src/lib/api/cart.ts');
+
+  await clearCart();
+
+  // Add identical Lady Justice twice -> must merge to quantity 2 (single line)
+  const cfBase = {
+    id: 'cf-1',
+    productId: 2,
+    name: 'Lady Justice Statue (1 feet)',
+    slug: 'lady-justice',
+    sku: 'MRSH-CF-LJ-1FT',
+    price: 3699,
+    quantity: 1,
+    imageUrl: '/assets/products/custom-forge/name plate front.png',
+    options: {
+      is_custom_forge: true,
+      variant_id: 'cf-lj-1ft',
+      variant_key: 'cf-lj-1ft',
+      custom_mode_enabled: true,
+      custom_name: '  Adv. Rao ',
+      custom_designation: 'High Court',
+      nameplate_material: 'Vinyl'
+    }
+  };
+
+  await addCustomForgeToCart(cfBase);
+  await addCustomForgeToCart({
+    ...cfBase,
+    id: 'cf-2',
+    options: { ...cfBase.options, custom_name: 'Adv. Rao' }
+  });
+
+  let bag = getLocalCart();
+  assert.equal(bag.length, 1);
+  assert.equal(bag[0].quantity, 2);
+
+  // Different customization must stay a separate line
+  await addCustomForgeToCart({
+    ...cfBase,
+    id: 'cf-3',
+    options: { ...cfBase.options, custom_name: 'Adv. Nair' }
+  });
+  bag = getLocalCart();
+  assert.equal(bag.length, 2);
+
+  // Retail items: same product + variant merges; different variant stays separate
+  await addToCart({ productId: 91, name: 'Lumo Lamp', price: 1200, quantity: 1, options: { Color: 'Ivory' } });
+  await addToCart({ productId: 91, name: 'Lumo Lamp', price: 1200, quantity: 1, options: { Color: 'Ivory' } });
+  await addToCart({ productId: 91, name: 'Lumo Lamp', price: 1200, quantity: 1, options: { Color: 'Obsidian' } });
+
+  bag = getLocalCart();
+  const retailLines = bag.filter((it) => !it.options?.is_custom_forge);
+  assert.equal(retailLines.length, 2);
+  assert.equal(retailLines[0].quantity, 2);
+  assert.equal(retailLines[1].quantity, 1);
+
+  // Update quantity & verify Marshans ₹80 shipping + totals update accurately
+  await updateCartQuantity(cfBase.id, 1);
+  bag = getLocalCart();
+  const summary = getCartSummary(bag, {
+    storeId: 2,
+    standardFee: 80,
+    codFee: 40,
+    freeShippingEnabled: false,
+    freeShippingThreshold: 0,
+    source: 'backend'
+  });
+  assert.equal(summary.subtotal, 3699 * 3 + 3699 + 1200 * 3);
+  assert.equal(summary.shipping, 80);
+  assert.equal(summary.total, summary.subtotal + 80);
+
+  // Remove items down to empty state
+  for (const row of bag) {
+    await removeFromCart(row.id);
+  }
+  assert.equal(getLocalCart().length, 0);
+});
+
+test('8. Lady Justice inline stepper replaces CTA, increments/decrements, and restores CTA on qty=1 decrement', async () => {
+  installBrowser({ user: null });
+  const { addCustomForgeToCart, findCustomForgeCartItem, getLocalCart, updateCartQuantity, clearCart } =
+    await loadModule('src/lib/api/cart.ts');
+  await clearCart();
+
+  const ljSource = readFileSync(resolve('src/components/react/LadyJusticePurchase.tsx'), 'utf8');
+  assert.ok(ljSource.includes('lady-inline-bag-stepper'));
+  assert.equal(ljSource.includes('qty-picker-wrap'), false);
+
+  const probe = {
+    id: 'cf-inline-1',
+    productId: 2,
+    name: 'Lady Justice Statue (1 feet)',
+    slug: 'lady-justice',
+    sku: 'MRSH-CF-LJ-1FT',
+    price: 3699,
+    quantity: 1,
+    imageUrl: '/assets/products/custom-forge/name plate front.png',
+    options: {
+      is_custom_forge: true,
+      variant_id: 'cf-lj-1ft',
+      variant_key: 'cf-lj-1ft',
+      custom_mode_enabled: false,
+      nameplate_material: 'Vinyl'
+    }
+  };
+
+  assert.equal(findCustomForgeCartItem(probe), null);
+  await addCustomForgeToCart(probe);
+  let matched = findCustomForgeCartItem(probe);
+  assert.ok(matched && matched.quantity === 1);
+
+  await updateCartQuantity(matched.id, 1, matched.quantity);
+  matched = findCustomForgeCartItem(probe);
+  assert.equal(matched?.quantity, 2);
+
+  await updateCartQuantity(matched.id, -1, matched.quantity);
+  matched = findCustomForgeCartItem(probe);
+  assert.equal(matched?.quantity, 1);
+
+  // Decrement at quantity 1 removes item so button restores
+  await updateCartQuantity(matched.id, -1, matched.quantity);
+  assert.equal(findCustomForgeCartItem(probe), null);
+  assert.equal(getLocalCart().length, 0);
 });

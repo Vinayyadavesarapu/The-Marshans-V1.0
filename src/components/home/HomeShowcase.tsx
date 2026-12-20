@@ -4,16 +4,17 @@ import { addToCart } from '../../lib/api/cart';
 import { resolveImageUrl, DEFAULT_PRODUCT_PLACEHOLDER } from '../../lib/utils/media';
 
 /**
- * THE MARSHANS — Homepage editorial showcase
+ * THE MARSHANS — Homepage editorial showcase (3D Depth Carousel)
  *
  * Real Store 2 products only. Products flagged `featured` in Admin are shown as "Featured"; otherwise the newest
  * products are shown as "New Arrivals" (no invented rankings, ratings or popularity). Best sellers have their own
  * section (HomeBestSellers) driven by the separate `is_best_seller` flag.
- * The lead product is the large centre card; the rest fan out left/right on desktop and scroll on mobile.
- * Each card gets its own choreography (float period, amplitude, tilt, light sweep, pedestal glow) so no two move alike.
+ * Strict maximum capacity: 6 products at the showcase display layer without altering API calls.
  */
 
-const MAX_ITEMS = 5;
+export const MAX_SHOWCASE_ITEMS = 6;
+export const SHOWCASE_AUTOPLAY_MS = 3000;
+const MAX_ITEMS = MAX_SHOWCASE_ITEMS;
 
 // End stops are deep enough that, with the card's lower scrim, white card text meets WCAG AA (≥ 4.5:1) everywhere.
 const CATEGORY_PALETTES: Record<string, { a: string; b: string }> = {
@@ -28,21 +29,31 @@ const CATEGORY_PALETTES: Record<string, { a: string; b: string }> = {
 const DEFAULT_PALETTE = { a: '#d8d2c8', b: '#4a443b' };
 
 // Per-slot choreography (cycled): float period (s), float amplitude (px), resting tilt (deg), phase delay (s),
-// light-sweep delay (s). Deliberately irregular so the row never moves in unison.
+// light-sweep delay (s). Deliberately irregular so the cards never move in unison.
 const CHOREO = [
   { dur: 6.4, amp: 14, tilt: -1.6, delay: 0, sweep: 2.2 },
   { dur: 5.1, amp: 9, tilt: 2.1, delay: 0.9, sweep: 5.4 },
   { dur: 7.3, amp: 11, tilt: -2.4, delay: 0.35, sweep: 3.6 },
   { dur: 4.7, amp: 7, tilt: 1.3, delay: 1.5, sweep: 6.8 },
-  { dur: 6.9, amp: 12, tilt: -1.1, delay: 0.6, sweep: 4.3 }
+  { dur: 6.9, amp: 12, tilt: -1.1, delay: 0.6, sweep: 4.3 },
+  { dur: 5.8, amp: 10, tilt: 1.7, delay: 1.1, sweep: 7.5 }
 ];
 
 type CartState = 'idle' | 'adding' | 'added' | 'error';
 
 export function pickShowcase(products: Product[]): { mode: 'featured' | 'new'; items: Product[] } {
+  if (!Array.isArray(products) || products.length === 0) return { mode: 'new', items: [] };
   const featured = products.filter((p) => p.featured);
   if (featured.length > 0) return { mode: 'featured', items: featured.slice(0, MAX_ITEMS) };
   return { mode: 'new', items: products.slice(0, MAX_ITEMS) };
+}
+
+/** Signed shortest offset around the active center card for circular 3D coverflow symmetry. */
+export function getCoverflowOffset(rank: number, activeIndex: number, count: number): number {
+  if (count <= 1) return 0;
+  let offset = ((rank - activeIndex) % count + count) % count;
+  if (offset > count / 2) offset -= count;
+  return offset;
 }
 
 /** Desktop order: lead product in the centre, the rest alternating left/right outward. */
@@ -68,9 +79,25 @@ export default function HomeShowcase({ initialProducts = [] }: HomeShowcaseProps
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [armed, setArmed] = useState(false);
   const [visible, setVisible] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [dragX, setDragX] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [interactionTick, setInteractionTick] = useState(0);
   const [cartState, setCartState] = useState<Record<number, CartState>>({});
   const [failedImages, setFailedImages] = useState<Record<number, boolean>>({});
   const sectionRef = useRef<HTMLElement | null>(null);
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const prevActiveRef = useRef(0);
+  const dragStartRef = useRef<{ x: number; y: number; active: boolean; moved: boolean; pointerId: number | null }>({
+    x: 0,
+    y: 0,
+    active: false,
+    moved: false,
+    pointerId: null
+  });
+  const suppressClickUntilRef = useRef(0);
+  const wheelAccumRef = useRef(0);
+  const wheelLockUntilRef = useRef(0);
 
   // Live Store 2 data replaces build-time data whenever the API answers
   useEffect(() => {
@@ -102,9 +129,153 @@ export default function HomeShowcase({ initialProducts = [] }: HomeShowcaseProps
   }, []);
 
   const { mode, items } = useMemo(() => pickShowcase(products), [products]);
-  const order = useMemo(() => desktopOrder(items.length), [items.length]);
+  const count = items.length;
+  const safeActive = count > 0 ? ((activeIndex % count) + count) % count : 0;
+  const prevActive = count > 0 ? ((prevActiveRef.current % count) + count) % count : 0;
 
-  if (items.length === 0) return null;
+  useEffect(() => {
+    if (activeIndex >= count && count > 0) setActiveIndex(0);
+  }, [count, activeIndex]);
+
+  useEffect(() => {
+    prevActiveRef.current = safeActive;
+  }, [safeActive]);
+
+  // Single managed 3000ms autoplay interval on desktop 3D Coverflow: restarts after manual interaction,
+  // pauses during drags, hidden tabs, and prefers-reduced-motion, and cleans up on unmount/rerender.
+  useEffect(() => {
+    if (typeof window === 'undefined' || count <= 1 || isDragging) return;
+    const desktopQuery = window.matchMedia('(min-width: 1024px)');
+    const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let timerId: number | null = null;
+
+    const clearTimer = () => {
+      if (timerId !== null) {
+        window.clearInterval(timerId);
+        timerId = null;
+      }
+    };
+
+    const startFreshTimer = () => {
+      clearTimer();
+      if (document.hidden || reducedQuery.matches || !desktopQuery.matches) return;
+      timerId = window.setInterval(() => {
+        setActiveIndex((cur) => (cur + 1) % count);
+      }, SHOWCASE_AUTOPLAY_MS);
+    };
+
+    startFreshTimer();
+
+    const handleVisibility = () => {
+      if (document.hidden) clearTimer();
+      else startFreshTimer();
+    };
+    const handlePolicyChange = () => startFreshTimer();
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    reducedQuery.addEventListener('change', handlePolicyChange);
+    desktopQuery.addEventListener('change', handlePolicyChange);
+
+    return () => {
+      clearTimer();
+      document.removeEventListener('visibilitychange', handleVisibility);
+      reducedQuery.removeEventListener('change', handlePolicyChange);
+      desktopQuery.removeEventListener('change', handlePolicyChange);
+    };
+  }, [count, interactionTick, isDragging]);
+
+  if (count === 0) return null;
+
+  const bumpInteraction = () => setInteractionTick((t) => t + 1);
+
+  const stepBy = (delta: number) => {
+    if (count <= 1) return;
+    bumpInteraction();
+    setActiveIndex((cur) => ((cur + delta) % count + count) % count);
+  };
+
+  const focusCenterIndex = (idx: number) => {
+    if (idx < 0 || idx >= count) return;
+    bumpInteraction();
+    setActiveIndex(idx);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) return;
+    if ((e.target as HTMLElement)?.closest('button')) return;
+    dragStartRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      active: true,
+      moved: false,
+      pointerId: e.pointerId
+    };
+    setIsDragging(true);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const ds = dragStartRef.current;
+    if (!ds.active) return;
+    const dx = e.clientX - ds.x;
+    const dy = e.clientY - ds.y;
+    if (!ds.moved && Math.abs(dx) > 7 && Math.abs(dx) > Math.abs(dy)) {
+      ds.moved = true;
+      try {
+        rowRef.current?.setPointerCapture?.(e.pointerId);
+      } catch {}
+    }
+    if (ds.moved) {
+      setDragX(Math.max(-130, Math.min(130, dx * 0.45)));
+    }
+  };
+
+  const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const ds = dragStartRef.current;
+    if (!ds.active) return;
+    const dx = e.clientX - ds.x;
+    const dy = e.clientY - ds.y;
+    const didMove = ds.moved;
+    ds.active = false;
+    ds.moved = false;
+    setIsDragging(false);
+    setDragX(0);
+    try {
+      if (ds.pointerId !== null) rowRef.current?.releasePointerCapture?.(ds.pointerId);
+    } catch {}
+    if (didMove && Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy)) {
+      suppressClickUntilRef.current = Date.now() + 250;
+      stepBy(dx < 0 ? 1 : -1);
+    } else if (didMove) {
+      suppressClickUntilRef.current = Date.now() + 200;
+    }
+  };
+
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) return;
+    if (count <= 1) return;
+    // Respond only to deliberate horizontal trackpad swipes; never block vertical scrolling
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.2 || Math.abs(e.deltaX) < 10) return;
+    e.preventDefault();
+    const now = Date.now();
+    if (now < wheelLockUntilRef.current) return;
+    wheelAccumRef.current += e.deltaX;
+    if (Math.abs(wheelAccumRef.current) >= 34) {
+      stepBy(wheelAccumRef.current > 0 ? 1 : -1);
+      wheelAccumRef.current = 0;
+      wheelLockUntilRef.current = now + 420;
+    }
+  };
+
+  const handleStageKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) return;
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      stepBy(1);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      stepBy(-1);
+    }
+  };
 
   const handleAdd = async (product: Product) => {
     if (cartState[product.id] === 'adding') return;
@@ -142,9 +313,36 @@ export default function HomeShowcase({ initialProducts = [] }: HomeShowcaseProps
 
       <div className="mh-show__inner">
         <header className="mh-show__head">
-          <div className="mh-show__tabs">
-            <h2 id="home-showcase-title" className="mh-show__title">{title}</h2>
-            <a href="/shop" className="mh-show__tab-link">Shop all</a>
+          <div className="mh-show__head-row">
+            <div className="mh-show__tabs">
+              <h2 id="home-showcase-title" className="mh-show__title">{title}</h2>
+              <a href="/shop" className="mh-show__tab-link">Shop all</a>
+            </div>
+            {count > 1 && (
+              <div className="mh-show__controls" aria-label="New Arrivals carousel controls">
+                <button
+                  type="button"
+                  className="mh-show__nav-btn"
+                  onClick={() => stepBy(-1)}
+                  aria-label="Previous product"
+                  data-showcase-prev
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+                </button>
+                <span className="mh-show__counter" aria-live="polite">
+                  {String(safeActive + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
+                </span>
+                <button
+                  type="button"
+                  className="mh-show__nav-btn"
+                  onClick={() => stepBy(1)}
+                  aria-label="Next product"
+                  data-showcase-next
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+                </button>
+              </div>
+            )}
           </div>
           <p className="mh-show__sub">
             {mode === 'featured'
@@ -153,17 +351,32 @@ export default function HomeShowcase({ initialProducts = [] }: HomeShowcaseProps
           </p>
         </header>
 
-        <div className="mh-show__row" role="list">
+        <div
+          ref={rowRef}
+          className={`mh-show__row ${isDragging ? 'is-dragging' : ''}`}
+          role="list"
+          style={{ '--drag-x': `${dragX}px` } as React.CSSProperties}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={finishDrag}
+          onPointerCancel={finishDrag}
+          onWheel={handleWheel}
+          onKeyDown={handleStageKeyDown}
+        >
           {items.map((product, rank) => {
             const choreo = CHOREO[rank % CHOREO.length];
             const palette = CATEGORY_PALETTES[product.category_slug] || DEFAULT_PALETTE;
-            const featured = rank === 0;
+            const offset = getCoverflowOffset(rank, safeActive, count);
+            const prevOffset = getCoverflowOffset(rank, prevActive, count);
+            const isCenter = offset === 0;
+            const isWrapping = count >= 4 && Math.abs(offset - prevOffset) > Math.floor(count / 2);
+            const absOffset = Math.abs(offset);
             const state = cartState[product.id] || 'idle';
             const src = failedImages[product.id]
               ? DEFAULT_PRODUCT_PLACEHOLDER
               : resolveImageUrl(product.primary_image_url || product.images?.[0]?.image_url);
             const style = {
-              '--o-desk': order[rank],
+              '--offset': offset,
               '--o-mob': rank + 1,
               '--card-a': palette.a,
               '--card-b': palette.b,
@@ -172,14 +385,31 @@ export default function HomeShowcase({ initialProducts = [] }: HomeShowcaseProps
               '--tilt': `${choreo.tilt}deg`,
               '--phase': `${choreo.delay}s`,
               '--sweep-delay': `${choreo.sweep}s`,
-              '--enter-delay': `${rank * 90}ms`
+              '--enter-delay': `${rank * 80}ms`
             } as React.CSSProperties;
+
+            const handleCardClick = (e: React.MouseEvent<HTMLElement>) => {
+              if (Date.now() < suppressClickUntilRef.current) {
+                e.preventDefault();
+                return;
+              }
+              if ((e.target as HTMLElement)?.closest('.mh-card__cart')) return;
+              if (typeof window !== 'undefined' && window.innerWidth >= 1024 && !isCenter) {
+                e.preventDefault();
+                focusCenterIndex(rank);
+              }
+            };
 
             return (
               <article
                 key={product.id}
                 role="listitem"
-                className={`mh-card ${featured ? 'is-featured' : ''}`}
+                data-showcase-card
+                data-rank={rank}
+                data-offset={offset}
+                data-depth={Math.min(3, absOffset)}
+                onClick={handleCardClick}
+                className={`mh-card ${isCenter ? 'is-featured' : ''} ${rank === 0 ? 'is-lead' : ''} ${isWrapping ? 'is-wrapping' : ''}`}
                 style={style}
               >
                 <a className="mh-card__media" href={productHref(product)} tabIndex={-1} aria-hidden="true">
@@ -191,7 +421,8 @@ export default function HomeShowcase({ initialProducts = [] }: HomeShowcaseProps
                       alt=""
                       width={600}
                       height={600}
-                      loading={featured ? 'eager' : 'lazy'}
+                      draggable={false}
+                      loading="eager"
                       decoding="async"
                       onError={() => setFailedImages((f) => ({ ...f, [product.id]: true }))}
                     />
@@ -214,7 +445,10 @@ export default function HomeShowcase({ initialProducts = [] }: HomeShowcaseProps
                     <button
                       type="button"
                       className={`mh-card__cart is-${state}`}
-                      onClick={() => handleAdd(product)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleAdd(product);
+                      }}
                       disabled={state === 'adding'}
                       aria-label={`Add ${product.name} to cart`}
                     >
@@ -236,18 +470,35 @@ export default function HomeShowcase({ initialProducts = [] }: HomeShowcaseProps
             );
           })}
         </div>
+
+        {count > 1 && (
+          <div className="mh-show__dots" role="tablist" aria-label="Select featured product">
+            {items.map((product, idx) => (
+              <button
+                key={product.id}
+                type="button"
+                role="tab"
+                aria-selected={idx === safeActive}
+                aria-label={`Center ${product.name}`}
+                className={`mh-show__dot ${idx === safeActive ? 'is-active' : ''}`}
+                onClick={() => focusCenterIndex(idx)}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       <style>{`
         .mh-show {
-          --mh-cream: #f6eee4;
-          --mh-green: #2f6b45;
+          --mh-cream: #F4F0E8;
+          --mh-indigo: #5946D2;
           position: relative;
           overflow: hidden;
           padding: clamp(8px, 2vw, 28px) 0 clamp(56px, 8vw, 110px);
           background:
-            radial-gradient(60% 50% at 50% 62%, rgba(91, 148, 102, 0.16), transparent 70%),
-            linear-gradient(to bottom, var(--mh-cream) 0%, #f3ede6 60%, #faf9f7 100%);
+            radial-gradient(62% 52% at 50% 60%, rgba(89, 70, 210, 0.08), transparent 70%),
+            radial-gradient(45% 42% at 84% 25%, rgba(185, 168, 245, 0.14), transparent 72%),
+            linear-gradient(to bottom, #f6eee4 0%, rgba(244, 240, 232, 0.65) 55%, rgba(244, 240, 232, 0) 100%);
         }
 
         .mh-show__backword {
@@ -261,12 +512,12 @@ export default function HomeShowcase({ initialProducts = [] }: HomeShowcaseProps
           letter-spacing: 0.02em;
           white-space: nowrap;
           color: transparent;
-          -webkit-text-stroke: 1.5px rgba(47, 107, 69, 0.16);
+          -webkit-text-stroke: 1.5px rgba(89, 70, 210, 0.16);
           pointer-events: none;
           user-select: none;
         }
 
-        /* Full-bleed section: only the heading keeps a readable column; the card row spans the full width */
+        /* Full-bleed section: heading keeps readable column; 3D coverflow stage spans full width */
         .mh-show__inner {
           position: relative;
           width: 100%;
@@ -278,11 +529,89 @@ export default function HomeShowcase({ initialProducts = [] }: HomeShowcaseProps
           padding: 0 clamp(16px, 3vw, 32px);
         }
 
+        .mh-show__head-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 16px;
+          flex-wrap: wrap;
+        }
+
         .mh-show__tabs {
           display: flex;
           align-items: baseline;
           gap: clamp(18px, 3vw, 40px);
           flex-wrap: wrap;
+        }
+
+        .mh-show__controls {
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
+        }
+
+        .mh-show__nav-btn {
+          width: 42px;
+          height: 42px;
+          border-radius: 50%;
+          border: 1px solid rgba(255, 255, 255, 0.88);
+          background: linear-gradient(160deg, rgba(255, 255, 255, 0.86) 0%, rgba(244, 240, 232, 0.78) 100%);
+          backdrop-filter: blur(10px);
+          -webkit-backdrop-filter: blur(10px);
+          color: #171820;
+          box-shadow: 0 6px 16px -4px rgba(23, 24, 32, 0.12), inset 0 1px 0 #ffffff;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          transition: background 0.18s ease, color 0.18s ease, transform 0.16s ease, box-shadow 0.2s ease;
+        }
+
+        .mh-show__nav-btn:hover {
+          background: #5946D2;
+          border-color: #5946D2;
+          color: #FFFFFF;
+          transform: translateY(-1px);
+          box-shadow: 0 10px 22px -6px rgba(89, 70, 210, 0.45);
+        }
+
+        .mh-show__nav-btn:focus-visible,
+        .mh-show__dot:focus-visible {
+          outline: 2px solid #5946D2;
+          outline-offset: 3px;
+        }
+
+        .mh-show__counter {
+          font-family: var(--font-display, 'Bebas Neue', Impact, sans-serif);
+          font-size: 18px;
+          letter-spacing: 0.08em;
+          color: #171820;
+          min-width: 46px;
+          text-align: center;
+        }
+
+        .mh-show__dots {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          margin-top: 8px;
+        }
+
+        .mh-show__dot {
+          width: 8px;
+          height: 8px;
+          padding: 0;
+          border-radius: 999px;
+          border: 0;
+          background: rgba(23, 24, 32, 0.22);
+          cursor: pointer;
+          transition: width 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.2s ease;
+        }
+
+        .mh-show__dot.is-active {
+          width: 26px;
+          background: #5946D2;
         }
 
         .mh-show__title {
@@ -291,45 +620,154 @@ export default function HomeShowcase({ initialProducts = [] }: HomeShowcaseProps
           font-size: clamp(30px, 4.4vw, 56px);
           font-weight: 800;
           letter-spacing: -0.03em;
-          color: #14251a;
+          color: #171820;
         }
 
         .mh-show__tab-link {
           font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
-          font-size: clamp(16px, 1.8vw, 22px);
-          font-weight: 600;
-          color: #686d66; /* 4.6:1 on the cream background */
+          font-size: clamp(13px, 1.3vw, 15px);
+          font-weight: 700;
+          letter-spacing: 0.04em;
+          color: #545666;
           text-decoration: none;
-          transition: color 0.18s ease;
+          padding: 7px 16px;
+          border-radius: 9999px;
+          background: rgba(255, 255, 255, 0.78);
+          backdrop-filter: blur(8px);
+          -webkit-backdrop-filter: blur(8px);
+          border: 1px solid rgba(216, 209, 198, 0.85);
+          box-shadow: 0 4px 10px -2px rgba(23, 24, 32, 0.07);
+          transition: color 0.18s ease, background 0.18s ease, transform 0.16s ease, border-color 0.18s ease;
         }
 
-        .mh-show__tab-link:hover { color: var(--mh-green); }
+        .mh-show__tab-link:hover {
+          color: #FFFFFF;
+          background: #5946D2;
+          border-color: #5946D2;
+          transform: translateY(-1px);
+        }
 
         .mh-show__sub {
           margin: 8px 0 0;
           font-family: var(--font-sans, 'Manrope', -apple-system, sans-serif);
           font-size: 15px;
-          color: #5f665e;
+          color: #545666;
         }
 
-        /* Desktop: 4 side cards (17.6%) + centre card (23%) + 4 gaps (1.4%) ≈ 99% of the row width, edge to edge.
-           The row is a size container so every card dimension scales with the real row width (no 100vw scrollbar overflow). */
+        /* Desktop >= 1024px: 3D Depth Coverflow Stage */
         .mh-show__row {
           container-type: inline-size;
           width: 100%;
+          position: relative;
           display: flex;
           align-items: flex-end;
           justify-content: center;
-          gap: 1.4cqw;
-          /* room for the centre window, which rises 28% of its 23%-wide card above the card top (+ float) */
-          padding: max(56px, 7.6vw) 0 0;
           box-sizing: border-box;
         }
 
-        /* ---------- Card ---------- */
+        @media (min-width: 1024px) {
+          .mh-show__row {
+            display: block;
+            height: clamp(500px, 42cqw, 610px);
+            perspective: 1450px;
+            perspective-origin: 50% 48%;
+            transform-style: preserve-3d;
+            touch-action: pan-y;
+            cursor: grab;
+            user-select: none;
+            -webkit-user-select: none;
+          }
+
+          .mh-show__row.is-dragging {
+            cursor: grabbing;
+          }
+
+          .mh-show__row .mh-card {
+            --card-w: clamp(232px, 19cqw, 295px);
+            position: absolute;
+            left: 50%;
+            bottom: clamp(46px, 4.2vw, 68px);
+            width: var(--card-w);
+            transform-style: preserve-3d;
+            transform-origin: 50% 70%;
+            transition:
+              transform 0.62s cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 0.48s ease,
+              box-shadow 0.48s ease;
+          }
+
+          .mh-show__row.is-dragging .mh-card {
+            transition: transform 0.08s linear, opacity 0.25s ease;
+          }
+
+          /* Center card: dominant, elevated, crisp, zero angle */
+          .mh-show__row .mh-card[data-offset='0'] {
+            z-index: 6;
+            opacity: 1;
+            transform: translate3d(calc(-50% + var(--drag-x, 0px)), -14px, 90px) rotateY(0deg) scale(1.08);
+          }
+
+          /* Immediate left & right: subtle 3D coverflow rotation + reduced depth */
+          .mh-show__row .mh-card[data-offset='-1'] {
+            z-index: 5;
+            opacity: 0.96;
+            cursor: pointer;
+            transform: translate3d(calc(-50% - clamp(200px, 16.5vw, 255px) + var(--drag-x, 0px)), 4px, 10px) rotateY(15deg) scale(0.86);
+          }
+
+          .mh-show__row .mh-card[data-offset='1'] {
+            z-index: 5;
+            opacity: 0.96;
+            cursor: pointer;
+            transform: translate3d(calc(-50% + clamp(200px, 16.5vw, 255px) + var(--drag-x, 0px)), 4px, 10px) rotateY(-15deg) scale(0.86);
+          }
+
+          /* Further depth cards (-2, +2) */
+          .mh-show__row .mh-card[data-offset='-2'] {
+            z-index: 4;
+            opacity: 0.88;
+            cursor: pointer;
+            transform: translate3d(calc(-50% - clamp(360px, 30vw, 460px) + var(--drag-x, 0px)), 18px, -70px) rotateY(24deg) scale(0.73);
+          }
+
+          .mh-show__row .mh-card[data-offset='2'] {
+            z-index: 4;
+            opacity: 0.88;
+            cursor: pointer;
+            transform: translate3d(calc(-50% + clamp(360px, 30vw, 460px) + var(--drag-x, 0px)), 18px, -70px) rotateY(-24deg) scale(0.73);
+          }
+
+          /* 6th outer card when MAX_ITEMS === 6 */
+          .mh-show__row .mh-card[data-offset='3'] {
+            z-index: 3;
+            opacity: 0.78;
+            cursor: pointer;
+            transform: translate3d(calc(-50% + clamp(490px, 41vw, 620px) + var(--drag-x, 0px)), 28px, -140px) rotateY(-30deg) scale(0.61);
+          }
+
+          /* Any card wrapping across the opposite edge slips smoothly behind foreground cards */
+          .mh-show__row .mh-card.is-wrapping {
+            z-index: 1;
+          }
+
+          /* Gentle interactive lift only on hover */
+          .mh-show__row .mh-card[data-offset='0']:hover {
+            transform: translate3d(calc(-50% + var(--drag-x, 0px)), -22px, 104px) rotateY(0deg) scale(1.095);
+          }
+          .mh-show__row .mh-card[data-offset='-1']:hover {
+            opacity: 1;
+            transform: translate3d(calc(-50% - clamp(200px, 16.5vw, 255px) + var(--drag-x, 0px)), -4px, 24px) rotateY(12deg) scale(0.89);
+          }
+          .mh-show__row .mh-card[data-offset='1']:hover {
+            opacity: 1;
+            transform: translate3d(calc(-50% + clamp(200px, 16.5vw, 255px) + var(--drag-x, 0px)), -4px, 24px) rotateY(-12deg) scale(0.89);
+          }
+        }
+
+        /* ---------- Card (Preserved Individual Palette & Content Design) ---------- */
         .mh-card {
           --card-w: 17.6cqw;
-          order: var(--o-desk);
+          order: var(--o-desk, 1);
           position: relative;
           flex: 0 0 var(--card-w);
           display: flex;
@@ -337,7 +775,11 @@ export default function HomeShowcase({ initialProducts = [] }: HomeShowcaseProps
           padding: calc(var(--card-w) * 0.62) 16px 16px;
           border-radius: 34px 34px 30px 30px;
           background: linear-gradient(160deg, var(--card-a) 0%, var(--card-b) 92%);
-          box-shadow: 0 22px 40px -18px color-mix(in srgb, var(--card-b) 70%, transparent);
+          border: 1px solid rgba(255, 255, 255, 0.36);
+          box-shadow:
+            0 22px 42px -18px color-mix(in srgb, var(--card-b) 70%, transparent),
+            inset 0 1px 0 rgba(255, 255, 255, 0.48),
+            inset 0 -1px 0 rgba(0, 0, 0, 0.16);
           color: #ffffff;
           transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.45s ease, opacity 0.6s ease;
         }
@@ -357,32 +799,24 @@ export default function HomeShowcase({ initialProducts = [] }: HomeShowcaseProps
         }
 
         .mh-card.is-featured {
-          --card-w: 23cqw;
-          padding-top: calc(var(--card-w) * 0.66);
-          border-radius: 46px 46px 40px 40px;
+          padding-top: calc(var(--card-w) * 0.64);
+          border-radius: 40px 40px 34px 34px;
+          border: 1px solid rgba(185, 168, 245, 0.28);
           background:
-            radial-gradient(90% 60% at 30% 10%, color-mix(in srgb, var(--card-a) 45%, transparent), transparent 70%),
-            linear-gradient(165deg, #1d3a2a 0%, #0f1f17 100%);
-          box-shadow: 0 34px 60px -24px rgba(15, 31, 23, 0.65);
+            radial-gradient(90% 60% at 30% 10%, rgba(89, 70, 210, 0.32), transparent 70%),
+            linear-gradient(165deg, #20222E 0%, #171820 100%);
+          box-shadow: 0 34px 60px -22px rgba(23, 24, 32, 0.68);
         }
 
-        .mh-card:hover {
-          transform: translateY(-8px);
-        }
-
-        .mh-show.is-armed .mh-card {
+        .mh-show.is-armed:not(.is-visible) .mh-card {
           opacity: 0;
-          transform: translateY(46px);
         }
 
         .mh-show.is-armed.is-visible .mh-card {
-          opacity: 1;
-          transform: none;
           transition-delay: var(--enter-delay);
         }
 
         .mh-show.is-armed.is-visible .mh-card:hover {
-          transform: translateY(-8px);
           transition-delay: 0s;
         }
 
@@ -581,18 +1015,24 @@ export default function HomeShowcase({ initialProducts = [] }: HomeShowcaseProps
           width: 44px;
           height: 44px;
           border-radius: 50%;
-          border: none;
+          border: 1px solid rgba(255, 255, 255, 0.85);
           cursor: pointer;
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          background: #ffffff;
+          background: linear-gradient(180deg, #ffffff 0%, #f6eee4 100%);
           color: #14251a;
-          box-shadow: 0 8px 18px -8px rgba(0, 0, 0, 0.5);
-          transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+          box-shadow:
+            0 8px 18px -6px rgba(0, 0, 0, 0.42),
+            inset 0 1px 0 #ffffff;
+          transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
         }
 
         .mh-card__cart:hover { transform: scale(1.08); }
+        .mh-card__cart:active {
+          transform: scale(0.95);
+          box-shadow: inset 2px 3px 6px rgba(20, 37, 26, 0.22);
+        }
         .mh-card__cart:focus-visible { outline: 3px solid #fde68a; outline-offset: 3px; }
         .mh-card__cart:disabled { cursor: progress; opacity: 0.75; }
         .mh-card__cart.is-added { background: #22c55e; color: #ffffff; }
@@ -642,9 +1082,15 @@ export default function HomeShowcase({ initialProducts = [] }: HomeShowcaseProps
           .mh-show__head {
             margin-bottom: 12px;
           }
+
+          .mh-show__controls,
+          .mh-show__dots {
+            display: none;
+          }
         }
 
         @media (prefers-reduced-motion: reduce) {
+          .mh-show__row .mh-card,
           .mh-card,
           .mh-card__window img {
             transition: none;
@@ -654,10 +1100,6 @@ export default function HomeShowcase({ initialProducts = [] }: HomeShowcaseProps
           .mh-card__pedestal,
           .mh-card__sweep {
             animation: none;
-          }
-          .mh-show.is-armed .mh-card {
-            opacity: 1;
-            transform: none;
           }
         }
       `}</style>

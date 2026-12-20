@@ -175,21 +175,78 @@ export async function getBackendCart(): Promise<{ items: CartItem[]; subtotal: n
   return { items: cached, subtotal, count };
 }
 
+function normalizeOptionText(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : value == null ? '' : String(value).trim();
+}
+
+function getRetailOptionsFingerprint(item: {
+  options?: Record<string, any>;
+  color?: string;
+  size?: string;
+  material?: string;
+  finishing?: string;
+}): string {
+  const merged: Record<string, string> = {};
+  const rawOpts = item.options && typeof item.options === 'object' ? item.options : {};
+  for (const [k, v] of Object.entries(rawOpts)) {
+    if (k === 'is_custom_forge') continue;
+    const norm = normalizeOptionText(v);
+    if (norm) merged[k.toLowerCase()] = norm.toLowerCase();
+  }
+  const fields: Array<[string, unknown]> = [
+    ['color', item.color],
+    ['size', item.size],
+    ['material', item.material],
+    ['finish', item.finishing],
+    ['finishing', item.finishing]
+  ];
+  for (const [k, v] of fields) {
+    const norm = normalizeOptionText(v);
+    if (norm && !merged[k]) merged[k] = norm.toLowerCase();
+  }
+  return Object.keys(merged)
+    .sort()
+    .map((k) => `${k}:${merged[k]}`)
+    .join('|');
+}
+
+export function isSameCustomForgeConfig(a: Partial<CartItem>, b: Partial<CartItem>): boolean {
+  const varA = resolveVariantKey(a.options?.variant_key || a.options?.variant_id || a.productId);
+  const varB = resolveVariantKey(b.options?.variant_key || b.options?.variant_id || b.productId);
+  const customA = Boolean(a.options?.custom_mode_enabled);
+  const customB = Boolean(b.options?.custom_mode_enabled);
+  if (varA !== varB || customA !== customB) return false;
+  if (!customA) return true;
+
+  return (
+    normalizeOptionText(a.options?.custom_name) === normalizeOptionText(b.options?.custom_name) &&
+    normalizeOptionText(a.options?.custom_designation) === normalizeOptionText(b.options?.custom_designation) &&
+    normalizeOptionText(a.options?.custom_second_name) === normalizeOptionText(b.options?.custom_second_name) &&
+    normalizeOptionText(a.options?.custom_second_designation) === normalizeOptionText(b.options?.custom_second_designation) &&
+    normalizeOptionText(a.options?.nameplate_material) === normalizeOptionText(b.options?.nameplate_material) &&
+    normalizeOptionText(a.options?.notes) === normalizeOptionText(b.options?.notes)
+  );
+}
+
+export function findCustomForgeCartItem(
+  target: Partial<CartItem>,
+  cartItems: CartItem[] = getLocalCart()
+): CartItem | null {
+  return (
+    cartItems.find(
+      (it) => Boolean(it.options?.is_custom_forge) && isSameCustomForgeConfig(it, target)
+    ) || null
+  );
+}
+
 /**
  * Add Custom Forge Artifact to Cart (Preserves customization details and cart count)
  */
 export async function addCustomForgeToCart(item: CartItem): Promise<{ success: boolean; cart: CartItem[] }> {
   const current = getLocalCart();
-  const itemVarKey = resolveVariantKey(item.options?.variant_key || item.options?.variant_id || item.productId);
-  const existingIdx = current.findIndex(it =>
-    it.options?.is_custom_forge &&
-    resolveVariantKey(it.options?.variant_key || it.options?.variant_id || it.productId) === itemVarKey &&
-    Boolean(it.options?.custom_mode_enabled) === Boolean(item.options?.custom_mode_enabled) &&
-    (it.options?.custom_name || '') === (item.options?.custom_name || '') &&
-    (it.options?.custom_designation || '') === (item.options?.custom_designation || '') &&
-    (it.options?.custom_second_name || '') === (item.options?.custom_second_name || '') &&
-    (it.options?.custom_second_designation || '') === (item.options?.custom_second_designation || '') &&
-    (it.options?.nameplate_material || '') === (item.options?.nameplate_material || '')
+  const normalizedQty = Math.max(1, Number(item.quantity) || 1);
+  const existingIdx = current.findIndex(
+    (it) => Boolean(it.options?.is_custom_forge) && isSameCustomForgeConfig(it, item)
   );
 
   let updated: CartItem[];
@@ -197,10 +254,10 @@ export async function addCustomForgeToCart(item: CartItem): Promise<{ success: b
     updated = [...current];
     updated[existingIdx] = {
       ...updated[existingIdx],
-      quantity: updated[existingIdx].quantity + (item.quantity || 1)
+      quantity: (Number(updated[existingIdx].quantity) || 1) + normalizedQty
     };
   } else {
-    updated = [...current, item];
+    updated = [...current, { ...item, quantity: normalizedQty }];
   }
 
   saveLocalCart(updated);
@@ -209,8 +266,7 @@ export async function addCustomForgeToCart(item: CartItem): Promise<{ success: b
 
 /**
  * Add Item to Cart:
- * STRICT BUSINESS RULE:
- * If customer is NOT authenticated, returns requiresLogin: true and preserves pending item.
+ * Supports both authenticated sessions and guest carts, merging identical variants cleanly.
  */
 export async function addToCart(item: {
   productId: number;
@@ -221,29 +277,18 @@ export async function addToCart(item: {
   quantity?: number;
   imageUrl?: string;
   categoryName?: string;
+  color?: string;
+  size?: string;
   material?: string;
   finishing?: string;
   options?: Record<string, any>;
 }): Promise<{ success: boolean; requiresLogin?: boolean; error?: string; cart?: any }> {
-  // 1. Enforce Authentication Requirement
-  if (!isCustomerAuthenticated()) {
-    if (typeof window !== 'undefined') {
-      try {
-        sessionStorage.setItem(PENDING_CART_ITEM_KEY, JSON.stringify(item));
-      } catch {}
-    }
-    return {
-      success: false,
-      requiresLogin: true,
-      error: 'Please sign in to add collectibles to your shopping bag.'
-    };
-  }
-
-  // 2. Authenticated: Submit to live backend cart API
+  const qtyToAdd = Math.max(1, Number(item.quantity) || 1);
+  // 1. Submit to backend cart API (supports BOTH authenticated Firebase customers and guests via X-Session-ID)
   try {
     const payload = {
       product_id: item.productId,
-      quantity: item.quantity || 1,
+      quantity: qtyToAdd,
       options: item.options || {
         material: item.material,
         finishing: item.finishing
@@ -258,6 +303,43 @@ export async function addToCart(item: {
     if (res && res.success) {
       await getBackendCart();
       return { success: true, cart: res.data };
+    }
+
+    // Fallback to local cart for guest sessions if backend cart endpoint refuses
+    if (!isCustomerAuthenticated() && typeof window !== 'undefined') {
+      const current = getLocalCart();
+      const targetFingerprint = getRetailOptionsFingerprint(item);
+      const idx = current.findIndex(
+        (c) =>
+          Number(c.productId) === Number(item.productId) &&
+          !c.options?.is_custom_forge &&
+          getRetailOptionsFingerprint(c) === targetFingerprint
+      );
+      let updated: CartItem[];
+      if (idx > -1) {
+        updated = [...current];
+        updated[idx] = { ...updated[idx], quantity: (Number(updated[idx].quantity) || 1) + qtyToAdd };
+      } else {
+        updated = [
+          ...current,
+          {
+            id: `guest-${item.productId}-${Date.now()}`,
+            productId: item.productId,
+            marshansProductId: item.productId,
+            name: item.name || 'Artifact',
+            slug: item.slug || `item-${item.productId}`,
+            sku: item.sku || '',
+            price: Number(item.price) || 0,
+            quantity: qtyToAdd,
+            imageUrl: item.imageUrl || '/assets/placeholders/product-placeholder.svg',
+            material: item.material || '',
+            finishing: item.finishing || '',
+            options: item.options || {}
+          }
+        ];
+      }
+      saveLocalCart(updated);
+      return { success: true, cart: updated };
     }
 
     return {
@@ -285,10 +367,12 @@ export async function updateCartQuantity(cartItemId: string, delta: number, curr
     return await removeFromCart(cartItemId);
   }
 
+  // Optimistic local state update so UI totals & badge reflect immediately
+  const optimistic = current.map(item => item.id === cartItemId ? { ...item, quantity: newQty } : item);
+  saveLocalCart(optimistic);
+
   // Custom Forge items are managed locally with authoritative checkout pricing
   if (existing?.options?.is_custom_forge) {
-    const updated = current.map(item => item.id === cartItemId ? { ...item, quantity: newQty } : item);
-    saveLocalCart(updated);
     return true;
   }
 
@@ -306,10 +390,6 @@ export async function updateCartQuantity(cartItemId: string, delta: number, curr
     console.error('Update cart item error:', err);
   }
 
-  // Optimistic fallback for local display
-  const fallbackItems = getLocalCart();
-  const updated = fallbackItems.map(item => item.id === cartItemId ? { ...item, quantity: newQty } : item);
-  saveLocalCart(updated);
   return true;
 }
 

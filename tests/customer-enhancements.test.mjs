@@ -110,9 +110,9 @@ test('ProfileManager and CheckoutForm support Saved Addresses without hardcoding
   assert.ok(profileSrc.includes('+ Add Address'));
   assert.ok(profileSrc.includes('Home') && profileSrc.includes('Work') && profileSrc.includes('Other'));
 
-  // CheckoutForm has saved addresses selector
+  // CheckoutForm has saved addresses selector backed by customer DB API
   assert.ok(checkoutSrc.includes('saved-addresses-selector') || checkoutSrc.includes('savedAddresses'));
-  assert.ok(checkoutSrc.includes('getSavedAddresses'));
+  assert.ok(checkoutSrc.includes('fetchCustomerAddresses'));
 });
 
 test('OrdersList and AccountDashboard feature prominent "Track Order →" and no fake telemetry steps', () => {
