@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="The Marshans Artifact">
+  <rect width="240" height="240" rx="16" fill="#f4f1ea" />
+  <rect x="24" y="24" width="192" height="192" rx="12" fill="#ebe6dc" stroke="#d6cfc2" stroke-width="2" />
+  <path d="M120 62v92M84 90h72M84 90l-18 34c0 9 8 15 18 15s18-6 18-15L84 90zm72 0l-18 34c0 9 8 15 18 15s18-6 18-15l-18-34zM94 170h52M102 154h36v16h-36z" fill="none" stroke="#6f675b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="120" y="198" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="700" letter-spacing="2" fill="#7c7366">THE MARSHANS</text>
+</svg>

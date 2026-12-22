@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { onAuthStateChange } from '../../lib/firebase/client';
 import { getOrders, getOrderTracking, trackGuestOrder } from '../../lib/api/orders';
-import { formatFulfillmentStatus, formatPaymentStatus } from '../../lib/api/orderMapper';
+import { formatFulfillmentStatus, formatPaymentStatus, resolveOrderItemImageUrl } from '../../lib/api/orderMapper';
+import { resolveImageUrl, DEFAULT_PRODUCT_PLACEHOLDER } from '../../lib/utils/media';
 import { loadRazorpayCheckoutScript, createPaymentOrder, verifyPaymentSignature } from '../../lib/api/payments';
 import { syncCustomerSession } from '../../lib/api/customer';
 import AccountNav from './AccountNav';
@@ -685,9 +686,14 @@ export default function OrdersList() {
                       return (
                         <div key={idx} className="order-item-row">
                           <img
-                            src={item.image_url || '/assets/placeholders/product-placeholder.svg'}
+                            src={resolveImageUrl(item.image_url || resolveOrderItemImageUrl(item))}
                             alt={item.name}
                             className="order-item-thumb"
+                            onError={(e) => {
+                              if (e.currentTarget.dataset.fallbackApplied) return;
+                              e.currentTarget.dataset.fallbackApplied = '1';
+                              e.currentTarget.src = resolveImageUrl(resolveOrderItemImageUrl({ ...item, img: '', product_image: '', image_url: '' })) || DEFAULT_PRODUCT_PLACEHOLDER;
+                            }}
                           />
                           <div className="order-item-info">
                             <h4 className="item-title">{item.name}</h4>
@@ -1122,9 +1128,14 @@ export default function OrdersList() {
                     return (
                       <div key={idx} className="modal-item-row">
                         <img
-                          src={item.image_url || '/assets/placeholders/product-placeholder.svg'}
+                          src={resolveImageUrl(item.image_url || resolveOrderItemImageUrl(item))}
                           alt={item.name}
                           className="modal-item-thumb"
+                          onError={(e) => {
+                            if (e.currentTarget.dataset.fallbackApplied) return;
+                            e.currentTarget.dataset.fallbackApplied = '1';
+                            e.currentTarget.src = resolveImageUrl(resolveOrderItemImageUrl({ ...item, img: '', product_image: '', image_url: '' })) || DEFAULT_PRODUCT_PLACEHOLDER;
+                          }}
                         />
                         <div className="modal-item-details">
                           <strong className="item-name">{item.name}</strong>

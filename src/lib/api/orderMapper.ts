@@ -99,6 +99,37 @@ function str(value: unknown): string {
   return typeof value === 'string' ? value : value === null || value === undefined ? '' : String(value);
 }
 
+const DEFAULT_ORDER_PLACEHOLDER = '/assets/placeholders/product-placeholder.svg';
+const LADY_JUSTICE_6IN_IMAGE = '/assets/products/custom-forge/6 inches front.png';
+const LADY_JUSTICE_DEFAULT_IMAGE = '/assets/products/custom-forge/name plate front.png';
+
+/**
+ * Resolves a reliable order item image URL when the backend returns null or a missing placeholder.
+ * Preserves real /uploads/... and explicit URLs untouched so UI callers can apply resolveImageUrl().
+ */
+export function resolveOrderItemImageUrl(raw: any): string {
+  const item = raw && typeof raw === 'object' ? raw : {};
+  const options = parseJsonObject(item.variant_options);
+  const candidate = str(item.img || item.product_image || item.image_url || item.hero_image_url).trim();
+
+  if (candidate && candidate !== DEFAULT_ORDER_PLACEHOLDER) {
+    return candidate;
+  }
+
+  const sku = str(item.sku || item.variant_sku_snapshot || item.variant_sku).trim().toUpperCase();
+  const finishing = str(options.finishing || options.finish || options.size || item.size_label || item.size_label_snapshot || item.finishing || item.edition).trim().toLowerCase();
+  const name = str(item.product_name || item.product_name_snapshot || item.name).trim().toLowerCase();
+
+  if (sku.startsWith('MRSH-CF-LJ') || item.slug === 'lady-justice' || /lady[\s-]*justice/.test(name)) {
+    if (sku === 'MRSH-CF-LJ-6IN' || sku.endsWith('-6IN') || /\b6\s*in/.test(finishing)) {
+      return LADY_JUSTICE_6IN_IMAGE;
+    }
+    return LADY_JUSTICE_DEFAULT_IMAGE;
+  }
+
+  return candidate;
+}
+
 /**
  * Rupee value of a money field. The backend already sends `<field>_rupees` (store 2 stores paise, store 1 stores
  * rupees); when it is absent, fall back to the raw column using the same store rule the backend uses.
@@ -245,7 +276,7 @@ export function normalizeOrderItem(raw: any, storeId?: number): OrderItem {
     base_price: basePrice,
     nameplate_charge: nameplateCharge > 0 ? nameplateCharge : undefined,
     material_charge: materialCharge > 0 ? materialCharge : undefined,
-    image_url: str(item.img || item.product_image || item.image_url),
+    image_url: resolveOrderItemImageUrl(item),
     material: materialLabel,
     nameplate_material: str(item.nameplate_material || customData?.material || (isMdf ? 'MDF' : isPlastic ? 'Plastic' : (isCustom ? 'Vinyl' : ''))),
     nameplate_material_label: isCustom ? materialLabel : undefined,

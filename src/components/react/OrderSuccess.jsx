@@ -4,6 +4,8 @@ import { getCustomForgeOrderApi } from '../../lib/api/customForge';
 import { getOrderById } from '../../lib/api/orders';
 import { getMarshansCheckoutOrderConfirmation } from '../../lib/api/payments';
 import { onAuthStateChange } from '../../lib/firebase/client';
+import { resolveOrderItemImageUrl } from '../../lib/api/orderMapper';
+import { resolveImageUrl, DEFAULT_PRODUCT_PLACEHOLDER } from '../../lib/utils/media';
 
 export default function OrderSuccess() {
   const [loading, setLoading] = useState(true);
@@ -91,7 +93,7 @@ export default function OrderSuccess() {
                   },
                   shippingAddress: gOrder.shipping_address || null,
                   createdAt: gOrder.created_at || new Date().toISOString(),
-                  items: gOrder.items || [],
+                  items: (gOrder.items || []).map((it) => ({ ...it, image_url: resolveImageUrl(resolveOrderItemImageUrl(it)) })),
                   message: ''
                 });
                 setLoading(false);
@@ -147,7 +149,7 @@ export default function OrderSuccess() {
               quantity: it.quantity || 1,
               price: it.unit_price_rupees || (Number(it.unit_price) / 100) || 0,
               total_price: it.total_price_rupees || (Number(it.total_price) / 100) || 0,
-              image_url: it.image_url || '/assets/placeholders/product-placeholder.svg',
+              image_url: resolveImageUrl(resolveOrderItemImageUrl(it)),
               customization: it.customization || null,
               nameplate_material_label: it.nameplate_material_label || (
                 it.customization?.material
@@ -258,7 +260,7 @@ export default function OrderSuccess() {
               quantity: it.quantity || 1,
               price: it.price || 0,
               total_price: it.total_price || ((it.price || 0) * (it.quantity || 1)),
-              image_url: it.image_url || '/assets/placeholders/product-placeholder.svg',
+              image_url: resolveImageUrl(resolveOrderItemImageUrl(it)),
               customization: it.customization || null,
               base_price: it.base_price,
               nameplate_charge: it.nameplate_charge,
@@ -640,9 +642,14 @@ export default function OrderSuccess() {
               return (
                 <div key={it.id || idx} className="confirmed-item-row">
                   <img
-                    src={it.image_url || '/assets/placeholders/product-placeholder.svg'}
+                    src={resolveImageUrl(it.image_url || resolveOrderItemImageUrl(it))}
                     alt={it.name}
                     className="confirmed-item-img"
+                    onError={(e) => {
+                      if (e.currentTarget.dataset.fallbackApplied) return;
+                      e.currentTarget.dataset.fallbackApplied = '1';
+                      e.currentTarget.src = resolveImageUrl(resolveOrderItemImageUrl({ ...it, img: '', product_image: '', image_url: '' })) || DEFAULT_PRODUCT_PLACEHOLDER;
+                    }}
                   />
                   <div className="confirmed-item-meta">
                     <strong className="item-title">{it.name}</strong>
