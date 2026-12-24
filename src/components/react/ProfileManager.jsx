@@ -8,6 +8,10 @@ import {
   setDefaultCustomerAddress
 } from '../../lib/api/addresses';
 import AccountNav from './AccountNav';
+import {
+  getCustomerWhatsAppPreferences,
+  updateCustomerWhatsAppPreferences
+} from '../../lib/api/whatsappConsent';
 
 const INITIAL_FORM = {
   label: 'Home',
@@ -29,6 +33,62 @@ export default function ProfileManager() {
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [waPrefLoading, setWaPrefLoading] = useState(false);
+  const [waPrefSaving, setWaPrefSaving] = useState(false);
+  const [waPrefUnavailable, setWaPrefUnavailable] = useState(false);
+  const [waPref, setWaPref] = useState({ phone_available: false, masked_phone: null, opted_out: false });
+  const [waPrefStatus, setWaPrefStatus] = useState('');
+  const [waPrefError, setWaPrefError] = useState('');
+
+  const loadWhatsAppPreferences = async () => {
+    setWaPrefLoading(true);
+    setWaPrefError('');
+    try {
+      const res = await getCustomerWhatsAppPreferences();
+      if (res.success) {
+        setWaPrefUnavailable(false);
+        setWaPref({
+          phone_available: Boolean(res.phone_available),
+          masked_phone: res.masked_phone || null,
+          opted_out: Boolean(res.opted_out)
+        });
+      } else {
+        setWaPrefUnavailable(true);
+      }
+    } catch {
+      setWaPrefUnavailable(true);
+    } finally {
+      setWaPrefLoading(false);
+    }
+  };
+
+  const handleToggleWhatsAppPreference = async () => {
+    if (waPrefSaving) return;
+    setWaPrefSaving(true);
+    setWaPrefStatus('');
+    setWaPrefError('');
+    try {
+      const nextOptedOut = !waPref.opted_out;
+      const res = await updateCustomerWhatsAppPreferences(nextOptedOut);
+      if (res.success) {
+        setWaPref((prev) => ({
+          ...prev,
+          phone_available: true,
+          masked_phone: res.masked_phone || prev.masked_phone,
+          opted_out: Boolean(res.opted_out)
+        }));
+        setWaPrefStatus(
+          res.opted_out
+            ? 'You have opted out of WhatsApp order notifications.'
+            : 'WhatsApp order notifications are active for future opt-ins.'
+        );
+      } else {
+        setWaPrefError(res.error || 'Could not update WhatsApp preference.');
+      }
+    } finally {
+      setWaPrefSaving(false);
+    }
+  };
 
   const loadAddresses = async () => {
     try {
@@ -45,6 +105,9 @@ export default function ProfileManager() {
     const unsub = onAuthStateChange((currentUser) => {
       setUser(currentUser);
       loadAddresses();
+      if (currentUser) {
+        loadWhatsAppPreferences();
+      }
     });
 
     const handleUpdate = () => {
@@ -423,6 +486,70 @@ export default function ProfileManager() {
         </div>
       )}
 
+      {!editingId && (
+        <div className="wa-pref-card" aria-labelledby="wa-pref-heading">
+          <div className="wa-pref-header">
+            <div>
+              <span className="profile-badge">COMMUNICATION PREFERENCE</span>
+              <h3 id="wa-pref-heading" className="wa-pref-title">WhatsApp Order Notifications</h3>
+              <p className="wa-pref-desc">
+                Control whether THE MARSHANS can send transactional order &amp; delivery updates on WhatsApp when you opt in at checkout.
+              </p>
+            </div>
+            {waPref.phone_available && (
+              <span className={`wa-pref-pill ${waPref.opted_out ? 'pill-muted' : 'pill-active'}`}>
+                {waPref.opted_out ? 'Opted Out' : 'Active'}
+              </span>
+            )}
+          </div>
+
+          {waPrefStatus && (
+            <div className="alert alert-success" role="status" style={{ marginBottom: '12px' }}>
+              ✓ {waPrefStatus}
+            </div>
+          )}
+          {waPrefError && (
+            <div className="alert alert-error" role="alert" style={{ marginBottom: '12px' }}>
+              ⚠ {waPrefError}
+            </div>
+          )}
+
+          {waPrefLoading ? (
+            <p className="wa-pref-meta">Loading WhatsApp preference...</p>
+          ) : waPrefUnavailable ? (
+            <p className="wa-pref-meta">
+              Self-service WhatsApp preference controls are currently unavailable. For assistance with notification settings, contact <strong>official@themarshans.shop</strong>.
+            </p>
+          ) : waPref.phone_available ? (
+            <div className="wa-pref-body">
+              <p className="wa-pref-meta">
+                Registered mobile: <strong>{waPref.masked_phone || 'On file'}</strong>
+                {' · '}
+                {waPref.opted_out
+                  ? 'Currently opted out — automated WhatsApp order updates are blocked.'
+                  : 'Opt-out is off — orders with checkout WhatsApp consent can receive updates.'}
+              </p>
+              <button
+                type="button"
+                onClick={handleToggleWhatsAppPreference}
+                disabled={waPrefSaving}
+                className={waPref.opted_out ? 'btn btn-outline' : 'btn btn-primary'}
+              >
+                {waPrefSaving
+                  ? 'Saving...'
+                  : waPref.opted_out
+                    ? 'Allow WhatsApp Opt-Ins Again'
+                    : 'Opt Out of WhatsApp Updates'}
+              </button>
+            </div>
+          ) : (
+            <p className="wa-pref-meta">
+              Add a mobile number during checkout or save an address above to manage WhatsApp preferences, or reply <strong>STOP</strong> on WhatsApp at any time.
+            </p>
+          )}
+        </div>
+      )}
+
       <style dangerouslySetInnerHTML={{ __html: `
         .profile-manager-card {
           background: #ffffff;
@@ -739,6 +866,73 @@ export default function ProfileManager() {
           display: flex;
           gap: 12px;
           margin-top: 12px;
+        }
+
+        .wa-pref-card {
+          margin-top: 28px;
+          padding-top: 24px;
+          border-top: 1px solid rgba(0, 0, 0, 0.08);
+        }
+
+        .wa-pref-header {
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          gap: 12px;
+          margin-bottom: 14px;
+          flex-wrap: wrap;
+        }
+
+        .wa-pref-title {
+          margin: 0 0 4px 0;
+          font-size: 18px;
+          font-weight: 800;
+          color: #09090b;
+        }
+
+        .wa-pref-desc {
+          margin: 0;
+          font-size: 13px;
+          color: #52525b;
+          line-height: 1.5;
+        }
+
+        .wa-pref-pill {
+          font-size: 11px;
+          font-weight: 800;
+          text-transform: uppercase;
+          letter-spacing: 0.06em;
+          padding: 4px 10px;
+          border-radius: 999px;
+        }
+
+        .wa-pref-pill.pill-active {
+          background: #dcfce7;
+          color: #166534;
+        }
+
+        .wa-pref-pill.pill-muted {
+          background: #fef2f2;
+          color: #991b1b;
+        }
+
+        .wa-pref-body {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 16px;
+          flex-wrap: wrap;
+          padding: 14px 16px;
+          border-radius: 12px;
+          background: #fafafa;
+          border: 1px solid rgba(0, 0, 0, 0.08);
+        }
+
+        .wa-pref-meta {
+          margin: 0;
+          font-size: 13px;
+          color: #3f3f46;
+          line-height: 1.5;
         }
 
         @media (max-width: 640px) {

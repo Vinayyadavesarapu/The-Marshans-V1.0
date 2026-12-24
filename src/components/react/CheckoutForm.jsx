@@ -41,6 +41,13 @@ import {
 import { selectAddress } from '../../lib/session/addresses';
 import { fetchCustomerAddresses, createCustomerAddress } from '../../lib/api/addresses';
 import { onAuthStateChange } from '../../lib/firebase/client';
+import {
+  WHATSAPP_TX_CONSENT_LABEL,
+  buildWhatsAppConsentPayload,
+  hasConsentPhoneChanged,
+  normalizeConsentPhone,
+  storeGuestOrderToken
+} from '../../lib/api/whatsappConsent';
 
 let latestQuoteSeq = 0;
 
@@ -63,6 +70,9 @@ export default function CheckoutForm() {
   const [liveQuote, setLiveQuote] = useState(null);
   const [quoteTriggerCount, setQuoteTriggerCount] = useState(0);
   const [shippingPolicy, setShippingPolicy] = useState(getCachedShippingPolicy());
+  const [whatsappOrderUpdates, setWhatsappOrderUpdates] = useState(false);
+  const [whatsappBoundPhone, setWhatsappBoundPhone] = useState('');
+  const [whatsappResetNotice, setWhatsappResetNotice] = useState('');
 
   const [formData, setFormData] = useState({
     email: '',
@@ -283,18 +293,27 @@ export default function CheckoutForm() {
 
   const handleSelectSavedAddress = (addr) => {
     const sanitizedPin = sanitizePincodeInput(addr.postalCode || '');
+    const nextPhone = addr.phone || '';
     setSelectedAddressId(addr.id);
     selectAddress(addr.id);
     setFormData((prev) => ({
       ...prev,
       fullName: addr.fullName || '',
-      phone: addr.phone || '',
+      phone: nextPhone,
       addressLine1: addr.addressLine1 || '',
       addressLine2: addr.addressLine2 || '',
       city: addr.city || '',
       state: addr.state || '',
       postalCode: sanitizedPin
     }));
+    if (whatsappOrderUpdates && hasConsentPhoneChanged(whatsappBoundPhone, nextPhone)) {
+      setWhatsappOrderUpdates(false);
+      setWhatsappBoundPhone('');
+      setWhatsappResetNotice('Delivery phone changed — WhatsApp notification consent was reset. Please re-confirm for this number.');
+    } else if (whatsappOrderUpdates && !normalizeConsentPhone(nextPhone)) {
+      setWhatsappOrderUpdates(false);
+      setWhatsappBoundPhone('');
+    }
     setPendingOrder(null);
     setLiveQuote(null);
     setQuoteTriggerCount((c) => c + 1);
@@ -317,9 +336,41 @@ export default function CheckoutForm() {
   const handleChange = (e) => {
     const { name } = e.target;
     const value = name === 'postalCode' ? sanitizePincodeInput(e.target.value) : e.target.value;
-    setFormData({ ...formData, [name]: value });
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    if (name === 'phone') {
+      if (whatsappOrderUpdates && hasConsentPhoneChanged(whatsappBoundPhone, value)) {
+        setWhatsappOrderUpdates(false);
+        setWhatsappBoundPhone('');
+        setWhatsappResetNotice('Phone number changed — WhatsApp notification opt-in was reset. Please re-check if you want updates on this number.');
+      } else if (!value.trim() && whatsappResetNotice) {
+        setWhatsappResetNotice('');
+      }
+    }
     if (name === 'postalCode') setLiveQuote(null);
     setPendingOrder(null);
+  };
+
+  const handleWhatsAppConsentToggle = (e) => {
+    const nextChecked = Boolean(e?.target?.checked);
+    setPendingOrder(null);
+    if (!nextChecked) {
+      setWhatsappOrderUpdates(false);
+      setWhatsappBoundPhone('');
+      setWhatsappResetNotice('');
+      return;
+    }
+
+    const normalized = normalizeConsentPhone(formData.phone);
+    if (!normalized) {
+      setWhatsappOrderUpdates(false);
+      setWhatsappBoundPhone('');
+      setWhatsappResetNotice('Enter a valid 10-digit mobile number above to opt in for WhatsApp updates.');
+      return;
+    }
+
+    setWhatsappOrderUpdates(true);
+    setWhatsappBoundPhone(normalized);
+    setWhatsappResetNotice('');
   };
 
   const handlePaymentMethodChange = (method) => {
@@ -384,6 +435,10 @@ export default function CheckoutForm() {
         save_address: Boolean(authUser && saveAddressToAccount),
         coupon_code: appliedCoupon?.code || undefined,
         payment_method: targetMethod,
+        whatsapp_consent: buildWhatsAppConsentPayload({
+          orderUpdates: whatsappOrderUpdates,
+          phone: formData.phone
+        }),
         shipping_address: {
           name: (formData.fullName || '').trim(),
           phone: (formData.phone || '').trim(),
@@ -471,16 +526,15 @@ export default function CheckoutForm() {
           }
         }
 
-        if (guestToken && typeof window !== 'undefined' && window.sessionStorage) {
-          try { window.sessionStorage.setItem(`marshans_guest_token_${orderNumber}`, guestToken); } catch {}
+        if (guestToken) {
+          storeGuestOrderToken(orderNumber, guestToken);
         }
 
         if (isCodSelected) {
           clearCart();
           clearAppliedCoupon();
           setPendingOrder(null);
-          const tokenQs = guestToken ? `&guestToken=${encodeURIComponent(guestToken)}` : '';
-          window.location.href = `/order-confirmation?orderNumber=${encodeURIComponent(orderNumber)}&total=${authRupees}${tokenQs}`;
+          window.location.href = `/order-confirmation?orderNumber=${encodeURIComponent(orderNumber)}&total=${authRupees}`;
           return;
         }
 
@@ -538,8 +592,7 @@ export default function CheckoutForm() {
                 clearCart();
                 clearAppliedCoupon();
                 setPendingOrder(null);
-                const tokenQs = guestToken ? `&guestToken=${encodeURIComponent(guestToken)}` : '';
-                window.location.href = `/order-confirmation?orderNumber=${encodeURIComponent(orderNumber)}&paymentId=${encodeURIComponent(response.razorpay_payment_id)}&total=${authRupees}${tokenQs}`;
+                window.location.href = `/order-confirmation?orderNumber=${encodeURIComponent(orderNumber)}&paymentId=${encodeURIComponent(response.razorpay_payment_id)}&total=${authRupees}`;
               } else {
                 setError(vRes.error || 'Payment verification failed.');
               }
@@ -662,7 +715,11 @@ export default function CheckoutForm() {
                 pincode: (formData.postalCode || '').trim(),
                 country: 'India',
                 email: (formData.email || '').trim()
-              }
+              },
+              whatsapp_consent: buildWhatsAppConsentPayload({
+                orderUpdates: whatsappOrderUpdates,
+                phone: formData.phone
+              })
             };
 
             const orderRes = await createCustomForgeOrderApi(cfPayload);
@@ -766,7 +823,13 @@ export default function CheckoutForm() {
       // -------------------------------------------------------------
       // Contract-shaped payload (shipping_address.{name,phone,address,city,state,pincode}, items[].product_id).
       // No prices/totals are sent: the backend recomputes everything from its own catalogue.
-      const payload = buildOrderPayload(formData, items, 'RAZORPAY', appliedCoupon?.code);
+      const payload = buildOrderPayload(
+        formData,
+        items,
+        'RAZORPAY',
+        appliedCoupon?.code,
+        { orderUpdates: whatsappOrderUpdates, phone: formData.phone }
+      );
 
       // Handle Online Payment (UPI, Card, NetBanking via Razorpay Standard Checkout)
       const scriptReady = await loadRazorpayCheckoutScript();
@@ -942,6 +1005,29 @@ export default function CheckoutForm() {
                   className="form-input"
                 />
               </div>
+            </div>
+
+            <div className="whatsapp-consent-box">
+              <label htmlFor="whatsapp-order-consent" className="whatsapp-consent-label">
+                <input
+                  id="whatsapp-order-consent"
+                  name="whatsappOrderUpdates"
+                  type="checkbox"
+                  checked={whatsappOrderUpdates}
+                  onChange={handleWhatsAppConsentToggle}
+                  aria-describedby="whatsapp-order-consent-hint"
+                  className="whatsapp-consent-checkbox"
+                />
+                <span className="whatsapp-consent-text">{WHATSAPP_TX_CONSENT_LABEL}</span>
+              </label>
+              <p id="whatsapp-order-consent-hint" className="whatsapp-consent-hint">
+                Notifications are sent only for this order to the mobile number entered above. You can reply STOP at any time.
+              </p>
+              {whatsappResetNotice && (
+                <p className="whatsapp-consent-notice" role="status" aria-live="polite">
+                  {whatsappResetNotice}
+                </p>
+              )}
             </div>
           </div>
 
@@ -2153,9 +2239,69 @@ export default function CheckoutForm() {
           padding: 6px 10px;
         }
 
+        .whatsapp-consent-box {
+          margin-top: 18px;
+          padding: 12px 14px;
+          border: 1px solid rgba(20, 37, 26, 0.14);
+          border-radius: 10px;
+          background: #fafaf9;
+        }
+
+        .whatsapp-consent-label {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          min-height: 44px;
+          cursor: pointer;
+          font-size: 13px;
+          font-weight: 600;
+          color: #18181b;
+          line-height: 1.45;
+        }
+
+        .whatsapp-consent-checkbox {
+          width: 18px;
+          height: 18px;
+          min-width: 18px;
+          min-height: 18px;
+          accent-color: #14251a;
+          cursor: pointer;
+          margin: 0;
+        }
+
+        .whatsapp-consent-checkbox:focus-visible {
+          outline: 2px solid #14251a;
+          outline-offset: 2px;
+        }
+
+        .whatsapp-consent-text {
+          flex: 1;
+        }
+
+        .whatsapp-consent-hint {
+          margin: 4px 0 0 30px;
+          font-size: 12px;
+          color: #52525b;
+          line-height: 1.45;
+        }
+
+        .whatsapp-consent-notice {
+          margin: 8px 0 0 30px;
+          padding: 6px 10px;
+          border-radius: 6px;
+          font-size: 12px;
+          font-weight: 600;
+          color: #92400e;
+          background: #fffbeb;
+          border: 1px solid #fde68a;
+        }
+
         @media (max-width: 960px) {
           .checkout-layout {
             grid-template-columns: 1fr;
+          }
+          .checkout-core-form {
+            padding-bottom: 96px;
           }
           .checkout-summary-card {
             position: static;

@@ -6,10 +6,21 @@ import { getMarshansCheckoutOrderConfirmation } from '../../lib/api/payments';
 import { onAuthStateChange } from '../../lib/firebase/client';
 import { resolveOrderItemImageUrl } from '../../lib/api/orderMapper';
 import { resolveImageUrl, DEFAULT_PRODUCT_PLACEHOLDER } from '../../lib/utils/media';
+import {
+  getStoredGuestOrderToken,
+  optOutGuestWhatsApp,
+  storeGuestOrderToken,
+  stripGuestTokenFromCurrentUrl
+} from '../../lib/api/whatsappConsent';
 
 export default function OrderSuccess() {
   const [loading, setLoading] = useState(true);
   const [copiedOrder, setCopiedOrder] = useState(false);
+  const [verifiedGuestToken, setVerifiedGuestToken] = useState('');
+  const [hasAuthSession, setHasAuthSession] = useState(false);
+  const [waOptOutBusy, setWaOptOutBusy] = useState(false);
+  const [waOptOutDone, setWaOptOutDone] = useState(false);
+  const [waOptOutMsg, setWaOptOutMsg] = useState('');
   const [orderState, setOrderState] = useState({
     status: 'loading', // 'loading' | 'confirmed' | 'pending' | 'failed' | 'unauthorized' | 'not_found' | 'missing'
     orderNumber: '',
@@ -36,9 +47,18 @@ export default function OrderSuccess() {
     const orderRef = (params.get('orderNumber') || params.get('orderId') || '').trim();
     const queryPaymentId = (params.get('paymentId') || '').trim();
     const queryTotal = (params.get('total') || '').trim();
-    let guestToken = (params.get('guestToken') || '').trim();
-    if (!guestToken && orderRef && typeof window !== 'undefined' && window.sessionStorage) {
-      try { guestToken = window.sessionStorage.getItem(`marshans_guest_token_${orderRef}`) || ''; } catch {}
+    let guestToken = (params.get('guestToken') || params.get('token') || '').trim();
+    if (guestToken && orderRef) {
+      storeGuestOrderToken(orderRef, guestToken);
+    }
+    if (guestToken) {
+      stripGuestTokenFromCurrentUrl();
+    }
+    if (!guestToken && orderRef) {
+      guestToken = getStoredGuestOrderToken(orderRef);
+    }
+    if (guestToken) {
+      setVerifiedGuestToken(guestToken);
     }
 
     if (!orderRef) {
@@ -65,7 +85,9 @@ export default function OrderSuccess() {
 
     // Subscribe to auth state before making authenticated order verification call
     const unsub = onAuthStateChange(async (user) => {
+      setHasAuthSession(Boolean(user));
       if (!user) {
+        let guestFailed = false;
         if (guestToken) {
           try {
             const guestRes = await getMarshansCheckoutOrderConfirmation(orderRef, guestToken);
@@ -100,7 +122,17 @@ export default function OrderSuccess() {
                 return;
               }
             }
-          } catch {}
+            guestFailed = true;
+          } catch {
+            guestFailed = true;
+          }
+          if (guestFailed) {
+            setVerifiedGuestToken('');
+            try {
+              window.sessionStorage?.removeItem(`marshans_guest_token_${orderRef.toUpperCase()}`);
+              window.sessionStorage?.removeItem(`marshans_guest_token_${orderRef}`);
+            } catch {}
+          }
         }
 
         setLoading(false);
@@ -119,7 +151,9 @@ export default function OrderSuccess() {
           shippingAddress: null,
           createdAt: '',
           items: [],
-          message: 'Please sign in to your account to verify and view this order confirmation.'
+          message: guestFailed
+            ? 'Your guest confirmation link or session expired. Sign in with Google or verify using your Order Number and checkout email/phone on the tracking page.'
+            : 'Please sign in or verify your order on the tracking page to view full details.'
         });
         return;
       }
@@ -423,6 +457,9 @@ export default function OrderSuccess() {
         <div className="success-actions-row">
           <a href={`/login?redirect=/order-confirmation?orderNumber=${encodeURIComponent(orderState.orderNumber)}`} className="btn btn-primary">
             Sign In to Verify Order
+          </a>
+          <a href={`/account/orders?track=${encodeURIComponent(orderState.orderNumber)}`} className="btn btn-outline">
+            Track via Phone / Email
           </a>
         </div>
       </div>
@@ -771,6 +808,48 @@ export default function OrderSuccess() {
           {isCustomForgeOnly() ? 'View Lady Justice Statue' : 'Continue Discovering'}
         </a>
       </div>
+
+      {(hasAuthSession || verifiedGuestToken) && orderState.orderNumber && (
+        <div className="wa-optout-strip">
+          <p className="wa-optout-copy">
+            Opted in to WhatsApp updates? You can stop automated WhatsApp order messages at any time.
+          </p>
+          {waOptOutMsg && (
+            <p className={`wa-optout-feedback ${waOptOutDone ? 'is-ok' : 'is-err'}`} role="status">
+              {waOptOutMsg}
+            </p>
+          )}
+          {!waOptOutDone && (
+            <button
+              type="button"
+              disabled={waOptOutBusy}
+              className="btn btn-outline btn-sm"
+              onClick={async () => {
+                setWaOptOutBusy(true);
+                setWaOptOutMsg('');
+                try {
+                  const res = await optOutGuestWhatsApp({
+                    orderNumber: orderState.orderNumber,
+                    guestOrderToken: verifiedGuestToken || undefined
+                  });
+                  if (res.success) {
+                    setWaOptOutDone(true);
+                    setWaOptOutMsg(
+                      `WhatsApp order notifications opted out${res.masked_phone ? ` for ${res.masked_phone}` : ''}.`
+                    );
+                  } else {
+                    setWaOptOutMsg(res.error || 'Unable to opt out right now.');
+                  }
+                } finally {
+                  setWaOptOutBusy(false);
+                }
+              }}
+            >
+              {waOptOutBusy ? 'Updating...' : 'Opt Out of WhatsApp Updates'}
+            </button>
+          )}
+        </div>
+      )}
 
       <style dangerouslySetInnerHTML={{ __html: `
         .order-success-card {
@@ -1223,6 +1302,37 @@ export default function OrderSuccess() {
 
         .action-track-btn:hover {
           background: #27272a !important;
+        }
+
+        .wa-optout-strip {
+          margin-top: 20px;
+          padding-top: 16px;
+          border-top: 1px dashed rgba(0, 0, 0, 0.12);
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 8px;
+          text-align: center;
+        }
+
+        .wa-optout-copy {
+          margin: 0;
+          font-size: 12px;
+          color: #52525b;
+        }
+
+        .wa-optout-feedback {
+          margin: 0;
+          font-size: 12px;
+          font-weight: 700;
+        }
+
+        .wa-optout-feedback.is-ok {
+          color: #15803d;
+        }
+
+        .wa-optout-feedback.is-err {
+          color: #b91c1c;
         }
       ` }} />
     </div>

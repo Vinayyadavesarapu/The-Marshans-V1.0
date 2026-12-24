@@ -3,12 +3,14 @@ import { onAuthStateChange, logOut } from '../../lib/firebase/client';
 import { getOrders } from '../../lib/api/orders';
 import { formatPaymentStatus } from '../../lib/api/orderMapper';
 import { syncCustomerSession } from '../../lib/api/customer';
+import { getCustomerWhatsAppPreferences } from '../../lib/api/whatsappConsent';
 import AccountNav from './AccountNav';
 
 export default function AccountDashboard() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [orders, setOrders] = useState([]);
+  const [waPref, setWaPref] = useState(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -23,6 +25,9 @@ export default function AccountDashboard() {
         if (isMounted) {
           getOrders().then((data) => {
             if (isMounted) setOrders(data.orders || []);
+          }).catch(() => {});
+          getCustomerWhatsAppPreferences().then((res) => {
+            if (isMounted && res.success) setWaPref(res);
           }).catch(() => {});
         }
       }
@@ -100,11 +105,29 @@ export default function AccountDashboard() {
 
         <a href="/account/profile" className="account-nav-card">
           <div className="nav-card-icon">📍</div>
-          <h3>Saved Addresses</h3>
-          <p>Manage your default shipping coordinates and phone contact for courier routing.</p>
+          <h3>Addresses &amp; Preferences</h3>
+          <p>Manage shipping coordinates and optional WhatsApp order notification preferences.</p>
           <span className="nav-card-arrow">Manage Details →</span>
         </a>
       </div>
+
+      {waPref && (
+        <div className="wa-dashboard-strip">
+          <div>
+            <strong>WhatsApp Order Updates:</strong>{' '}
+            <span>
+              {waPref.phone_available
+                ? (waPref.opted_out
+                    ? `Opted out (${waPref.masked_phone || 'on file'})`
+                    : `Allowed on checkout opt-in (${waPref.masked_phone || 'on file'})`)
+                : 'No mobile number saved yet'}
+            </span>
+          </div>
+          <a href="/account/profile" className="btn btn-outline btn-sm">
+            Manage Preference →
+          </a>
+        </div>
+      )}
 
       {/* Recent Orders Preview */}
       <div className="recent-orders-preview">
@@ -443,6 +466,21 @@ export default function AccountDashboard() {
           white-space: nowrap;
           text-decoration: none;
           font-weight: 700;
+        }
+
+        .wa-dashboard-strip {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          flex-wrap: wrap;
+          background: #ffffff;
+          border: 1px solid rgba(0, 0, 0, 0.08);
+          border-radius: 12px;
+          padding: 14px 18px;
+          margin-bottom: 24px;
+          font-size: 13px;
+          color: #27272a;
         }
 
         @media (max-width: 860px) {

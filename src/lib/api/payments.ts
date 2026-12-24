@@ -13,6 +13,11 @@
  */
 
 import { apiClient } from './client';
+import {
+  buildWhatsAppConsentPayload,
+  didMagicCheckoutConsentPhoneMatch,
+  stripGuestNotesWhatsAppConsent
+} from './whatsappConsent';
 
 export interface PaymentOrderInitResult {
   success: boolean;
@@ -44,6 +49,10 @@ export interface PaymentVerificationResult {
   payment_status?: string;
   order_id?: number | string;
   order_number?: string;
+  customer_phone?: string;
+  shipping_address?: Record<string, any>;
+  consent_phone_matched?: boolean;
+  whatsapp_consent_effective?: boolean;
   error?: string;
 }
 
@@ -221,11 +230,37 @@ export async function verifyMarshansGuestPayment(payload: PaymentVerificationPay
   }
 }
 
-export async function createMagicOrder(payload: Record<string, any>): Promise<any> {
+export async function createMagicOrder(
+  payload: Record<string, any>,
+  whatsappConsent?: { orderUpdates?: boolean; phone?: string }
+): Promise<any> {
   try {
+    const cleanedNotes = stripGuestNotesWhatsAppConsent(payload?.notes);
+    const consentInput = whatsappConsent
+      ? {
+          orderUpdates: Boolean(whatsappConsent.orderUpdates),
+          phone: whatsappConsent.phone ?? payload?.shipping_address?.phone ?? payload?.customer_phone
+        }
+      : {
+          orderUpdates: Boolean(payload?.whatsapp_consent?.order_updates),
+          phone:
+            payload?.whatsapp_consent?.phone ??
+            payload?.shipping_address?.phone ??
+            payload?.customer_phone
+        };
+
+    const sanitizedPayload: Record<string, any> = {
+      ...payload,
+      ...(cleanedNotes ? { notes: cleanedNotes } : {}),
+      whatsapp_consent: buildWhatsAppConsentPayload(consentInput)
+    };
+    if (!cleanedNotes && 'notes' in sanitizedPayload) {
+      delete sanitizedPayload.notes;
+    }
+
     const res = await apiClient<any>('/marshans/checkout/magic-order', {
       method: 'POST',
-      body: JSON.stringify(payload)
+      body: JSON.stringify(sanitizedPayload)
     });
     if (res && res.success && res.data) {
       return { success: true, data: res.data };
@@ -236,22 +271,52 @@ export async function createMagicOrder(payload: Record<string, any>): Promise<an
   }
 }
 
-export async function verifyMagicOrder(payload: {
-  razorpay_order_id: string;
-  razorpay_payment_id: string;
-  razorpay_signature: string;
-}): Promise<PaymentVerificationResult> {
+export async function verifyMagicOrder(
+  payload: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  },
+  consentContext?: {
+    preSessionConsentGranted?: boolean;
+    preSessionPhone?: string;
+    finalPhone?: string;
+  }
+): Promise<PaymentVerificationResult> {
   try {
     const res = await apiClient<any>('/marshans/checkout/magic-verify', {
       method: 'POST',
       body: JSON.stringify(payload)
     });
     if (res && res.success && res.data) {
+      const finalPhone =
+        res.data.customer_phone ||
+        res.data.shipping_address?.phone ||
+        consentContext?.finalPhone ||
+        null;
+      const phoneCheck = finalPhone
+        ? didMagicCheckoutConsentPhoneMatch(consentContext?.preSessionPhone, finalPhone)
+        : null;
+      const consentPhoneMatched =
+        phoneCheck && consentContext?.preSessionPhone ? phoneCheck.matched : undefined;
+      const whatsappConsentEffective =
+        typeof res.data.whatsapp_opt_in === 'boolean'
+          ? res.data.whatsapp_opt_in
+          : phoneCheck
+            ? Boolean(consentContext?.preSessionConsentGranted && phoneCheck.matched)
+            : undefined;
+
       return {
         success: true,
         payment_status: res.data.payment_status || 'paid',
         order_id: res.data.order_id,
-        order_number: res.data.order_number
+        order_number: res.data.order_number,
+        ...(finalPhone ? { customer_phone: finalPhone } : {}),
+        ...(res.data.shipping_address ? { shipping_address: res.data.shipping_address } : {}),
+        ...(consentPhoneMatched !== undefined ? { consent_phone_matched: consentPhoneMatched } : {}),
+        ...(whatsappConsentEffective !== undefined
+          ? { whatsapp_consent_effective: whatsappConsentEffective }
+          : {})
       };
     }
     return { success: false, error: res?.error || 'Magic Checkout verification failed.' };
@@ -263,8 +328,10 @@ export async function verifyMagicOrder(payload: {
 export async function getMarshansCheckoutOrderConfirmation(orderNumber: string, guestToken: string = ''): Promise<any> {
   try {
     const cleanNum = encodeURIComponent(String(orderNumber || '').trim());
-    const qs = guestToken ? `?guestToken=${encodeURIComponent(guestToken)}` : '';
-    const res = await apiClient<any>(`/marshans/checkout/order/${cleanNum}${qs}`);
+    const cleanToken = String(guestToken || '').trim();
+    const res = await apiClient<any>(`/marshans/checkout/order/${cleanNum}`, {
+      headers: cleanToken ? { 'X-Guest-Order-Token': cleanToken } : undefined
+    });
     if (res && res.success && res.data) {
       return { success: true, data: res.data };
     }

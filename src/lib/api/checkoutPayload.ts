@@ -13,6 +13,10 @@
  */
 
 import { siteConfig } from '../config/site';
+import {
+  buildWhatsAppConsentPayload,
+  type WhatsAppConsentPayload
+} from './whatsappConsent';
 
 export interface CheckoutFormValues {
   email: string;
@@ -35,6 +39,7 @@ export interface OrderPayload {
   store_id: number;
   payment_method: string;
   coupon_code?: string;
+  whatsapp_consent?: WhatsAppConsentPayload;
   shipping_address: {
     name: string;
     phone: string;
@@ -61,7 +66,8 @@ export function buildOrderPayload(
   form: CheckoutFormValues,
   cartItems: CheckoutCartItem[],
   paymentMethod: string,
-  couponCode?: string
+  couponCode?: string,
+  whatsappConsent?: { orderUpdates?: boolean; phone?: string }
 ): OrderPayload {
   const items = (cartItems || []).map((item) => {
     const productId = Number(item.marshansProductId || item.productId);
@@ -87,6 +93,14 @@ export function buildOrderPayload(
     store_id: siteConfig.storeId,
     payment_method: paymentMethod,
     ...(normalizedCoupon ? { coupon_code: normalizedCoupon } : {}),
+    ...(whatsappConsent
+      ? {
+          whatsapp_consent: buildWhatsAppConsentPayload({
+            orderUpdates: Boolean(whatsappConsent.orderUpdates),
+            phone: whatsappConsent.phone ?? form.phone
+          })
+        }
+      : {}),
     shipping_address: {
       name: (form.fullName || '').trim(),
       phone: (form.phone || '').trim(),

@@ -5,6 +5,12 @@ import { formatFulfillmentStatus, formatPaymentStatus, resolveOrderItemImageUrl 
 import { resolveImageUrl, DEFAULT_PRODUCT_PLACEHOLDER } from '../../lib/utils/media';
 import { loadRazorpayCheckoutScript, createPaymentOrder, verifyPaymentSignature } from '../../lib/api/payments';
 import { syncCustomerSession } from '../../lib/api/customer';
+import {
+  getStoredGuestOrderToken,
+  optOutGuestWhatsApp,
+  storeGuestOrderToken,
+  stripGuestTokenFromCurrentUrl
+} from '../../lib/api/whatsappConsent';
 import AccountNav from './AccountNav';
 
 function isCodPaymentOrder(entry) {
@@ -80,6 +86,10 @@ export default function OrdersList() {
   const [guestLoading, setGuestLoading] = useState(false);
   const [guestError, setGuestError] = useState('');
   const [guestOrderResult, setGuestOrderResult] = useState(null);
+  const [guestWaBusy, setGuestWaBusy] = useState(false);
+  const [guestWaStatus, setGuestWaStatus] = useState({ type: '', text: '' });
+  const [modalWaBusy, setModalWaBusy] = useState(false);
+  const [modalWaStatus, setModalWaStatus] = useState({ type: '', text: '' });
 
   const loadOrders = async () => {
     setLoading(true);
@@ -97,6 +107,55 @@ export default function OrdersList() {
       setFetchError(err?.message || 'Failed to communicate with order network');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGuestWhatsAppOptOut = async () => {
+    if (!guestOrderResult?.order_number || guestWaBusy) return;
+    setGuestWaBusy(true);
+    setGuestWaStatus({ type: '', text: '' });
+    try {
+      const res = await optOutGuestWhatsApp({
+        orderNumber: guestOrderResult.order_number,
+        guestOrderToken: guestToken || getStoredGuestOrderToken(guestOrderResult.order_number)
+      });
+      if (res.success) {
+        setGuestWaStatus({
+          type: 'success',
+          text: `WhatsApp order notifications opted out${res.masked_phone ? ` for ${res.masked_phone}` : ''}.`
+        });
+      } else {
+        setGuestWaStatus({
+          type: 'error',
+          text: res.error || 'Could not complete WhatsApp opt-out for this session.'
+        });
+      }
+    } finally {
+      setGuestWaBusy(false);
+    }
+  };
+
+  const handleModalWhatsAppOptOut = async () => {
+    if (!selectedOrder || modalWaBusy) return;
+    const orderNum = selectedOrder.order_number || selectedOrder.id;
+    if (!orderNum) return;
+    setModalWaBusy(true);
+    setModalWaStatus({ type: '', text: '' });
+    try {
+      const res = await optOutGuestWhatsApp({ orderNumber: String(orderNum) });
+      if (res.success) {
+        setModalWaStatus({
+          type: 'success',
+          text: `WhatsApp order updates opted out${res.masked_phone ? ` (${res.masked_phone})` : ''}.`
+        });
+      } else {
+        setModalWaStatus({
+          type: 'error',
+          text: res.error || 'Unable to update WhatsApp preference for this order.'
+        });
+      }
+    } finally {
+      setModalWaBusy(false);
     }
   };
 
@@ -143,6 +202,7 @@ export default function OrdersList() {
 
   // Load tracking details when modal opens
   useEffect(() => {
+    setModalWaStatus({ type: '', text: '' });
     if (selectedOrder) {
       setTrackingLoading(true);
       getOrderTracking(selectedOrder.id)
@@ -285,23 +345,35 @@ export default function OrdersList() {
     }
   };
 
-  // Pre-fill guest order lookup from URL params (?track= / ?orderNumber= / ?guestToken=)
+  // Pre-fill guest order lookup from URL params (?track= / ?orderNumber=) and sessionStorage
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
-      const qOrder = params.get('track') || params.get('orderNumber') || params.get('order_number') || '';
-      const qToken = params.get('guestToken') || params.get('token') || '';
-      if (qOrder) setGuestOrderNumber(qOrder.trim().toUpperCase());
-      if (qToken) setGuestToken(qToken.trim());
-      if (qOrder && qToken && !user && !authLoading) {
+      const qOrder = (params.get('track') || params.get('orderNumber') || params.get('order_number') || '').trim().toUpperCase();
+      const qToken = (params.get('guestToken') || params.get('token') || '').trim();
+      if (qToken && qOrder) {
+        storeGuestOrderToken(qOrder, qToken);
+      }
+      if (qToken) {
+        stripGuestTokenFromCurrentUrl();
+      }
+      const resolvedToken = qToken || (qOrder ? getStoredGuestOrderToken(qOrder) : '');
+      if (qOrder) setGuestOrderNumber(qOrder);
+      if (resolvedToken) setGuestToken(resolvedToken);
+      if (qOrder && resolvedToken && !user && !authLoading) {
         setGuestLoading(true);
-        trackGuestOrder({ orderNumber: qOrder, guestOrderToken: qToken })
+        trackGuestOrder({ orderNumber: qOrder, guestOrderToken: resolvedToken })
           .then((res) => {
             if (res.success && res.order) {
               setGuestOrderResult(res.order);
               setGuestError('');
-            } else if (res.error) {
-              setGuestError(res.error);
+            } else {
+              // Expired or invalid session token — clear stale token so email/phone form works immediately
+              setGuestToken('');
+              try {
+                window.sessionStorage?.removeItem(`marshans_guest_token_${qOrder}`);
+              } catch {}
+              setGuestError(res.error || 'Guest session expired. Please enter your checkout email or 10-digit mobile number to track your order.');
             }
           })
           .finally(() => setGuestLoading(false));
@@ -312,24 +384,36 @@ export default function OrdersList() {
   const handleGuestTrackSubmit = async (e) => {
     if (e) e.preventDefault();
     setGuestError('');
-    if (!guestOrderNumber.trim()) {
+    setGuestWaStatus({ type: '', text: '' });
+    const cleanNum = guestOrderNumber.trim().toUpperCase();
+    if (!cleanNum) {
       setGuestError('Please enter your Order Number (e.g. MRSH-2026-XXXX).');
       return;
     }
-    if (!guestToken && !guestContact.trim()) {
+    const effectiveToken = getStoredGuestOrderToken(cleanNum) || '';
+    if (effectiveToken !== guestToken) {
+      setGuestToken(effectiveToken);
+    }
+    if (!effectiveToken && !guestContact.trim()) {
       setGuestError('Enter the checkout email or 10-digit mobile number to verify ownership.');
       return;
     }
     setGuestLoading(true);
     try {
       const res = await trackGuestOrder({
-        orderNumber: guestOrderNumber,
+        orderNumber: cleanNum,
         contact: guestContact,
-        guestOrderToken: guestToken || undefined
+        guestOrderToken: effectiveToken || undefined
       });
       if (res.success && res.order) {
         setGuestOrderResult(res.order);
       } else {
+        if (effectiveToken) {
+          setGuestToken('');
+          try {
+            window.sessionStorage?.removeItem(`marshans_guest_token_${cleanNum}`);
+          } catch {}
+        }
         setGuestOrderResult(null);
         setGuestError(res.error || 'Could not find a matching order with those details.');
       }
@@ -361,7 +445,11 @@ export default function OrdersList() {
               <input
                 type="text"
                 value={guestOrderNumber}
-                onChange={(e) => setGuestOrderNumber(e.target.value)}
+                onChange={(e) => {
+                  const nextVal = e.target.value;
+                  setGuestOrderNumber(nextVal);
+                  setGuestToken(getStoredGuestOrderToken(nextVal) || '');
+                }}
                 placeholder="Order Number (e.g. MRSH-2026-...)"
                 aria-label="Order Number"
                 className="guest-track-input"
@@ -497,6 +585,39 @@ export default function OrdersList() {
                   </div>
                 </div>
               )}
+
+              <div className="modal-section-card" style={{ marginTop: '12px' }}>
+                <h4 className="modal-section-title">WhatsApp Notification Preference</h4>
+                {guestWaStatus.text && (
+                  <div
+                    className={`orders-alert ${guestWaStatus.type === 'success' ? 'alert-success' : 'alert-error'}`}
+                    role="status"
+                    style={{ marginBottom: '10px' }}
+                  >
+                    <span>{guestWaStatus.type === 'success' ? '✓' : '⚠️'}</span>
+                    <span>{guestWaStatus.text}</span>
+                  </div>
+                )}
+                {(guestToken || getStoredGuestOrderToken(guestOrderResult.order_number)) ? (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '12px', color: '#52525b' }}>
+                      Stop automated WhatsApp order notifications for this order&apos;s phone number.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleGuestWhatsAppOptOut}
+                      disabled={guestWaBusy}
+                      className="btn btn-outline btn-sm"
+                    >
+                      {guestWaBusy ? 'Opting out...' : 'Opt Out of WhatsApp Updates'}
+                    </button>
+                  </div>
+                ) : (
+                  <p style={{ margin: 0, fontSize: '12px', color: '#52525b', lineHeight: 1.5 }}>
+                    For your privacy, instant WhatsApp opt-out here requires your verified checkout session or signing in with Google. You can also reply <strong>STOP</strong> directly in WhatsApp or email <strong>official@themarshans.shop</strong>.
+                  </p>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -1220,8 +1341,23 @@ export default function OrdersList() {
               )}
             </div>
 
-            <div className="modal-footer">
-              <button type="button" onClick={() => setSelectedOrder(null)} className="btn btn-outline">
+            <div className="modal-footer" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={handleModalWhatsAppOptOut}
+                  disabled={modalWaBusy}
+                  className="btn btn-outline btn-sm"
+                >
+                  {modalWaBusy ? 'Opting out...' : 'Opt Out of WhatsApp Updates'}
+                </button>
+                {modalWaStatus.text && (
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: modalWaStatus.type === 'success' ? '#15803d' : '#b91c1c' }}>
+                    {modalWaStatus.text}
+                  </span>
+                )}
+              </div>
+              <button type="button" onClick={() => { setSelectedOrder(null); setModalWaStatus({ type: '', text: '' }); }} className="btn btn-outline">
                 Close Tracking
               </button>
             </div>

@@ -42,7 +42,32 @@ const effectiveNoindex = isLaunch && !isRouteAllowed(Astro.url.pathname) ? true 
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="generator" content={Astro.generator} />
+
+    <!-- Strip ephemeral guest order tokens from URL synchronously before any subresource, referrer, or analytics request -->
+    <script is:inline>
+      (function () {
+        try {
+          var url = new URL(window.location.href);
+          var params = url.searchParams;
+          var token = (params.get('guestToken') || params.get('guest_order_token') || params.get('token') || '').trim();
+          if (token) {
+            var orderRef = (params.get('orderNumber') || params.get('orderId') || params.get('track') || params.get('order_number') || '').trim().toUpperCase();
+            if (orderRef && window.sessionStorage) {
+              try { window.sessionStorage.setItem('marshans_guest_token_' + orderRef, token); } catch (e) {}
+            }
+            params.delete('guestToken');
+            params.delete('guest_order_token');
+            params.delete('token');
+            if (window.history && window.history.replaceState) {
+              var qs = params.toString();
+              window.history.replaceState(null, '', url.pathname + (qs ? '?' + qs : '') + (url.hash || ''));
+            }
+          }
+        } catch (e) {}
+      })();
+    </script>
     
     <!-- Centralized SEO & Favicon -->
     <SEO
