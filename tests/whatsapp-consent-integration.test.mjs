@@ -642,12 +642,12 @@ test('8. OrdersList guest tracking enforces verified token for opt-out and guide
   treeA = await appA.settle();
   assert.equal(callsA.find((c) => c.url.endsWith('/api/marshans/whatsapp/opt-out')).headers['x-guest-order-token'], 'tok_verified_1');
 
-  // Case B: Unverified lookup via order_number + phone (no guestToken) MUST NOT expose opt-out trigger
+  // Case B: Unverified lookup via order_number WITHOUT signed guestToken MUST be rejected cleanly
   const b2 = installBrowser({ user: null });
   b2.win.location = { href: 'https://themarshans.shop/account/orders', search: '', pathname: '/account/orders', hash: '' };
   installFetch((url) => {
     if (url.endsWith('/api/marshans/orders/track')) {
-      return { status: 200, body: { success: true, data: { order_number: 'MRSH-UNVERIFIED', payment_method: 'COD', payment_status: 'pending', total_price_rupees: 1500, timeline: [], activities: [] } } };
+      return { status: 403, body: { success: false, error: 'Verified guest order token or customer sign-in is required.' } };
     }
     return { status: 404, body: { success: false } };
   });
@@ -655,12 +655,11 @@ test('8. OrdersList guest tracking enforces verified token for opt-out and guide
   const appB = mountComponent(OrdersList2);
   let treeB = await appB.settle();
   findNode(treeB, (n) => n.type === 'input' && n.props['aria-label'] === 'Order Number').props.onChange({ target: { value: 'MRSH-UNVERIFIED' } });
-  findNode(treeB, (n) => n.type === 'input' && n.props['aria-label'] === 'Checkout Email or Mobile Number').props.onChange({ target: { value: '9876543210' } });
   treeB = await appB.settle();
   await findNode(treeB, (n) => n.type === 'form' && n.props.className === 'guest-track-form').props.onSubmit({ preventDefault() {} });
   treeB = await appB.settle();
   assert.equal(findNode(treeB, (n) => n.type === 'button' && /Opt Out of WhatsApp Updates/i.test(textOfNode(n))), null);
-  assert.match(textOfNode(treeB), /requires your verified checkout session or signing in with Google/i);
+  assert.match(textOfNode(treeB), /verified guest tracking token or Google sign-in is required/i);
 });
 
 test('9. Authenticated ProfileManager reads and toggles WhatsApp preferences cleanly', async () => {
@@ -765,7 +764,8 @@ test('12. Expired guest tokens recover cleanly in OrderSuccess & OrdersList, and
   const app2 = mountComponent(OrdersListExp);
   const tree2 = await app2.settle();
   assert.equal(b2.win.sessionStorage.getItem('marshans_guest_token_MRSH-EXPIRED2'), null);
-  assert.equal(findNode(tree2, (n) => n.type === 'input' && n.props['aria-label'] === 'Checkout Email or Mobile Number').props.required, true);
+  assert.equal(findNode(tree2, (n) => n.type === 'input' && n.props['aria-label'] === 'Verified Order Tracking Token').props.value, '');
+  assert.match(textOfNode(tree2), /Sign in with Google/i);
 
   // Phase 1 backend returning 404 on /preferences shows clean unavailable notice in ProfileManager
   installBrowser({ user: null });

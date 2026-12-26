@@ -81,7 +81,6 @@ export default function OrdersList() {
 
   // Guest Order Tracking state (accessible on /account/orders without login)
   const [guestOrderNumber, setGuestOrderNumber] = useState('');
-  const [guestContact, setGuestContact] = useState('');
   const [guestToken, setGuestToken] = useState('');
   const [guestLoading, setGuestLoading] = useState(false);
   const [guestError, setGuestError] = useState('');
@@ -368,12 +367,12 @@ export default function OrdersList() {
               setGuestOrderResult(res.order);
               setGuestError('');
             } else {
-              // Expired or invalid session token — clear stale token so email/phone form works immediately
+              // Expired or invalid session token — clear stale token and require Google sign-in
               setGuestToken('');
               try {
                 window.sessionStorage?.removeItem(`marshans_guest_token_${qOrder}`);
               } catch {}
-              setGuestError(res.error || 'Guest session expired. Please enter your checkout email or 10-digit mobile number to track your order.');
+              setGuestError(res.error || 'Verified guest order token expired. Sign in with Google to view private order details.');
             }
           })
           .finally(() => setGuestLoading(false));
@@ -390,20 +389,19 @@ export default function OrdersList() {
       setGuestError('Please enter your Order Number (e.g. MRSH-2026-XXXX).');
       return;
     }
-    const effectiveToken = getStoredGuestOrderToken(cleanNum) || '';
+    const effectiveToken = getStoredGuestOrderToken(cleanNum) || guestToken.trim() || '';
     if (effectiveToken !== guestToken) {
       setGuestToken(effectiveToken);
     }
-    if (!effectiveToken && !guestContact.trim()) {
-      setGuestError('Enter the checkout email or 10-digit mobile number to verify ownership.');
+    if (!effectiveToken) {
+      setGuestError('A verified guest tracking token or Google sign-in is required to view order details.');
       return;
     }
     setGuestLoading(true);
     try {
       const res = await trackGuestOrder({
         orderNumber: cleanNum,
-        contact: guestContact,
-        guestOrderToken: effectiveToken || undefined
+        guestOrderToken: effectiveToken
       });
       if (res.success && res.order) {
         setGuestOrderResult(res.order);
@@ -415,7 +413,7 @@ export default function OrdersList() {
           } catch {}
         }
         setGuestOrderResult(null);
-        setGuestError(res.error || 'Could not find a matching order with those details.');
+        setGuestError(res.error || 'Could not verify order ownership with this tracking token.');
       }
     } finally {
       setGuestLoading(false);
@@ -438,7 +436,7 @@ export default function OrdersList() {
         <div className="orders-guest-state guest-tracking-card">
           <div className="orders-box-icon">📦</div>
           <h2>Track Your Order or Sign In</h2>
-          <p>Placed a guest checkout order? Verify your Order Number and checkout email or phone below to view live fabrication &amp; Shiprocket courier milestones.</p>
+          <p>Placed a guest checkout order? Enter your Order Number alongside your verified checkout tracking token below, or sign in with Google to view private order &amp; Shiprocket milestones.</p>
 
           <form onSubmit={handleGuestTrackSubmit} className="guest-track-form">
             <div className="guest-track-inputs">
@@ -456,13 +454,12 @@ export default function OrdersList() {
                 required
               />
               <input
-                type="text"
-                value={guestContact}
-                onChange={(e) => setGuestContact(e.target.value)}
-                placeholder="Checkout Email or 10-digit Mobile"
-                aria-label="Checkout Email or Mobile Number"
+                type="password"
+                value={guestToken}
+                onChange={(e) => setGuestToken(e.target.value)}
+                placeholder="Verified Order Tracking Token"
+                aria-label="Verified Order Tracking Token"
                 className="guest-track-input"
-                required={!guestToken}
               />
             </div>
             <div className="guest-action-row" style={{ marginTop: '12px' }}>
@@ -549,6 +546,20 @@ export default function OrdersList() {
                       Track on Carrier Site ↗
                     </a>
                   )}
+                </div>
+              )}
+
+              {Array.isArray(guestOrderResult.parcels) && guestOrderResult.parcels.length > 0 && (
+                <div className="modal-section-card" style={{ marginBottom: '12px' }}>
+                  <h4 className="modal-section-title">Shipments ({guestOrderResult.parcels.length})</h4>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12px' }}>
+                    {guestOrderResult.parcels.map((p) => (
+                      <div key={p.parcel_index} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                        <span>Parcel #{p.parcel_index}: <strong>{p.courier_name || 'Shiprocket'}</strong> · {p.awb_code || 'Pending AWB'} ({p.shipment_status})</span>
+                        {p.track_url && <a href={p.track_url} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 700, textDecoration: 'underline' }}>Track ↗</a>}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -1179,6 +1190,18 @@ export default function OrdersList() {
                             <span>Shipping Partner: <strong>Shiprocket Tracked Courier</strong></span>
                             <span>Expected Delivery: <strong>{estDateString}</strong></span>
                           </div>
+                        </div>
+                      )}
+
+                      {Array.isArray(trackingInfo?.parcels) && trackingInfo.parcels.length > 0 && (
+                        <div style={{ marginTop: '10px', borderTop: '1px solid rgba(0,0,0,0.06)', paddingTop: '8px', fontSize: '12px' }}>
+                          <strong style={{ display: 'block', marginBottom: '4px' }}>Shipment Parcels ({trackingInfo.parcels.length})</strong>
+                          {trackingInfo.parcels.map((p) => (
+                            <div key={p.parcel_index} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '3px 0' }}>
+                              <span>Parcel #{p.parcel_index} ({p.courier_name || p.carrier_provider || 'Shiprocket'}): <code>{p.awb_code || 'Pending AWB'}</code> · {p.shipment_status}</span>
+                              {p.track_url && <a href={p.track_url} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 700, textDecoration: 'underline' }}>Track ↗</a>}
+                            </div>
+                          ))}
                         </div>
                       )}
 

@@ -122,18 +122,35 @@ export interface TrackingActivity {
   timestamp?: string;
 }
 
+export interface OrderParcel {
+  parcel_index: number;
+  channel_order_id: string;
+  carrier_provider: string;
+  awb_code: string | null;
+  courier_name: string | null;
+  shipment_status: string;
+  pickup_status: string | null;
+  pickup_scheduled_date: string | null;
+  track_url: string | null;
+}
+
 export interface OrderTracking {
   order_id: number | string;
   order_number: string;
   fulfillment_status: string;
   payment_status: string;
+  carrier_provider?: string;
+  ready_to_ship_approved?: boolean;
   courier: string | null;
   tracking_no: string | null;
+  awb_code?: string | null;
   current_status: string;
   activities: TrackingActivity[];
   track_url: string | null;
   pickup_date: string | null;
+  pickup_scheduled_date?: string | null;
   delivered_date: string | null;
+  parcels?: OrderParcel[];
 }
 
 /**
